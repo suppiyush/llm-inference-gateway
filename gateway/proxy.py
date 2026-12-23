@@ -320,8 +320,11 @@ class Proxy:
 
     async def drain(self) -> None:
         """Wait for the cleanup that is still running."""
-        while self.background:
-            await asyncio.gather(*self.background, return_exceptions=True)
+        while waiting_for := set(self.background):
+            await asyncio.gather(*waiting_for, return_exceptions=True)
+            # Remove them here. Awaiting finished tasks does not let the event loop run, so
+            # their own callbacks might never get the chance to, and this would not end.
+            self.background -= waiting_for
 
     def _background_done(self, task: asyncio.Task) -> None:
         self.background.discard(task)

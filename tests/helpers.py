@@ -57,10 +57,15 @@ class Cluster:
             "/v1/chat/completions", json=body, headers={"Authorization": f"Bearer {key}"}
         )
 
-    def assert_nothing_leaked(self) -> None:
-        assert [w.inflight for w in self.gateway.workers] == [0] * len(self.gateway.workers)
-        assert len(self.gateway.scheduler.queue) == 0
-        assert not self.gateway.scheduler.retries
+    async def assert_nothing_leaked(self) -> None:
+        """The client can see the end of an answer just before the gateway has cleaned up."""
+
+        def clean() -> bool:
+            scheduler = self.gateway.scheduler
+            busy = any(worker.inflight for worker in self.gateway.workers)
+            return not (busy or len(scheduler.queue) or scheduler.retries)
+
+        await eventually(clean)
 
 
 @asynccontextmanager

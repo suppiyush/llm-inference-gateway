@@ -21,7 +21,7 @@ async def test_official_client_only_needs_url_and_key():
         )
         text = "".join([chunk.choices[0].delta.content or "" async for chunk in stream])
         assert text == answer.choices[0].message.content
-        c.assert_nothing_leaked()
+        await c.assert_nothing_leaked()
 
 
 async def test_usage_chunk_only_reaches_clients_that_asked():
@@ -90,7 +90,7 @@ async def test_worker_4xx_is_passed_on_without_blame_or_retry():
             assert "missing" in response.json()["error"]["message"]
         assert c.metric("retries_total") == 0
         assert all(w.available() for w in c.gateway.workers)
-        c.assert_nothing_leaked()
+        await c.assert_nothing_leaked()
 
 
 async def test_response_headers():

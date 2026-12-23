@@ -127,7 +127,7 @@ async def test_a_flood_does_not_block_another_user():
         await send("bob-key")
         assert len(order) <= 4
         await asyncio.gather(*flood)
-        c.assert_nothing_leaked()
+        await c.assert_nothing_leaked()
 
 
 async def test_being_refused_does_not_raise_priority():
@@ -168,4 +168,4 @@ async def test_full_queue_answers_at_once():
         assert full.status_code == 503
         assert int(full.headers["retry-after"]) >= 1
         assert all(r.status_code == 200 for r in await asyncio.gather(*tasks))
-        c.assert_nothing_leaked()
+        await c.assert_nothing_leaked()

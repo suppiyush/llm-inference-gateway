@@ -51,7 +51,7 @@ async def test_failover_before_the_first_token(steps, reason):
         bad_name = c.gateway.workers[0].name
         assert c.metric("worker_failures_total", worker=bad_name, reason=reason) == 1
         assert c.metric("retries_total") == 1
-        c.assert_nothing_leaked()
+        await c.assert_nothing_leaked()
 
 
 @pytest.mark.parametrize("stream", [True, False])
@@ -62,7 +62,7 @@ async def test_failover_on_500_and_dropped_connection(stream):
         assert response.status_code == 200
         assert response.headers["x-routed-worker"] == c.gateway.workers[2].name
         assert c.metric("retries_total") == 2
-        c.assert_nothing_leaked()
+        await c.assert_nothing_leaked()
 
 
 async def test_all_workers_failing_gives_502():
@@ -71,7 +71,7 @@ async def test_all_workers_failing_gives_502():
             response = await c.chat(stream=stream)
             assert response.status_code == 502
             assert response.json()["error"]["code"] == "worker_failed"
-        c.assert_nothing_leaked()
+        await c.assert_nothing_leaked()
 
 
 async def test_attempts_are_limited():
@@ -94,7 +94,7 @@ async def test_non_streaming_timeout_is_not_retried():
         assert response.status_code == 504
         assert c.metric("retries_total") == 0
         await eventually(lambda: sum(e.cancelled for e in c.engines) == 1)
-        c.assert_nothing_leaked()
+        await c.assert_nothing_leaked()
 
 
 # ---- failures after the first token: a clear error, and no retry ------------------------
@@ -120,7 +120,7 @@ async def test_error_event_after_the_first_token(steps, reason):
         assert c.engines[0].received == 0  # it was not sent to the healthy worker
         bad_name = c.gateway.workers[0].name
         assert c.metric("worker_failures_total", worker=bad_name, reason=reason) == 1
-        c.assert_nothing_leaked()
+        await c.assert_nothing_leaked()
 
 
 async def test_official_client_raises_on_an_interrupted_stream():
@@ -177,7 +177,7 @@ async def test_killed_worker_process():
             assert read_events(moved.text)[-1] == "[DONE]"
             assert moved.headers["x-routed-worker"] == c.gateway.workers[1].name
             await eventually(lambda: not victim.healthy)
-            c.assert_nothing_leaked()
+            await c.assert_nothing_leaked()
     finally:
         process.kill()
         process.wait()
@@ -205,7 +205,7 @@ async def test_disconnect_stops_the_worker(stream, when):
         assert engine.cancelled == 1
         await eventually(lambda: c.metric("requests_total", user="alice", outcome="cancelled"))
         assert c.gateway.workers[0].available()  # not the worker's fault
-        c.assert_nothing_leaked()
+        await c.assert_nothing_leaked()
 
 
 async def test_repeated_disconnects_do_not_use_up_slots():
@@ -232,7 +232,7 @@ async def test_disconnect_while_queued():
         await eventually(lambda: len(c.gateway.scheduler.queue) == 0)
         assert (await first).status_code == 200
         assert c.engines[0].received == 1
-        c.assert_nothing_leaked()
+        await c.assert_nothing_leaked()
 
 
 # ---- health checks and circuit breaker -----------------------------------------------------
@@ -292,3 +292,14 @@ async def test_gateway_starts_while_workers_are_down():
         assert (await c.chat()).status_code == 200
         with pytest.raises(httpx.ConnectError):
             await c.client.get(f"{DEAD}/health")
+
+
+async def test_shutdown_does_not_spin_when_cleanup_has_just_finished():
+    """Waiting for tasks that are already done must still let the event loop run."""
+    async with cluster() as c:
+        proxy = c.gateway.proxy
+        done = asyncio.create_task(asyncio.sleep(0))
+        await asyncio.wait({done})
+        proxy.background.add(done)
+        await proxy.drain()  # used to loop for ever, blocking everything
+        assert not proxy.background
