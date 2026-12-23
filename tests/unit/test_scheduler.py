@@ -126,6 +126,27 @@ async def test_cancelling_at_the_moment_a_slot_is_granted(workers):
     assert [w.inflight for w in workers] == [0, 0]
 
 
+@pytest.mark.parametrize("tried", [set(), {"w1"}])
+async def test_slot_freed_just_after_a_waiting_request_was_cancelled(workers, tried):
+    """The cancelled request is still in the queue, because its task has not run yet."""
+    scheduler = make(workers)
+    leases = {}
+    for _ in workers:
+        lease = await scheduler.acquire(Ticket("a", 1))
+        leases[lease.worker.name] = lease
+    gone = await waiting(scheduler, Ticket("a", 1, tried=tried))
+    next_up = await waiting(scheduler, Ticket("a", 1))
+    gone.cancel()
+    leases["w0"].finish(True)  # must not raise, and must not go to the cancelled request
+    await asyncio.gather(gone, return_exceptions=True)
+    async with asyncio.timeout(1):
+        (await next_up).finish(True)
+    leases["w1"].finish(True)
+    assert gone.cancelled()
+    assert [w.inflight for w in workers] == [0, 0]
+    assert len(scheduler.queue) == 0
+
+
 async def test_retry_skips_tried_workers_and_goes_first(workers):
     scheduler = make(workers)
     leases = [await scheduler.acquire(Ticket("a", 1)) for _ in workers]

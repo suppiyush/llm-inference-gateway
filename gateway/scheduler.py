@@ -76,10 +76,12 @@ class FairQueue:
         return ticket
 
     def remove(self, ticket: Ticket) -> None:
+        """Does nothing if the ticket has already left the queue."""
         group = self._group(ticket.user)
-        self.waiting[group].remove(ticket)
-        if not self.waiting[group]:
-            del self.waiting[group]
+        if ticket in self.waiting.get(group, ()):
+            self.waiting[group].remove(ticket)
+            if not self.waiting[group]:
+                del self.waiting[group]
 
     def correct(self, ticket: Ticket, used: int) -> None:
         """Replace the estimate with what the request really used.
@@ -193,11 +195,19 @@ class Scheduler:
     def dispatch(self) -> None:
         """Hand out free slots. Called whenever a slot or a worker may have become free."""
         for ticket in list(self.retries):
-            if candidates := self._candidates(ticket):
+            if ticket.turn.cancelled():
+                self.retries.remove(ticket)
+            elif candidates := self._candidates(ticket):
                 self.retries.remove(ticket)
                 self._grant(ticket, candidates)
-        while self.queue and (candidates := self._candidates(self.queue.peek())):
-            self._grant(self.queue.pop(), candidates)
+        while self.queue:
+            ticket = self.queue.peek()
+            if ticket.turn.cancelled():  # the client left, but its task has not run yet
+                self.queue.remove(ticket)
+            elif candidates := self._candidates(ticket):
+                self._grant(self.queue.pop(), candidates)
+            else:
+                break
 
     def _candidates(self, ticket: Ticket) -> list[Worker]:
         return [
