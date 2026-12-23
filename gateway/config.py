@@ -4,7 +4,7 @@ from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-Strategy = Literal["round_robin", "least_busy", "latency", "prefix"]
+Strategy = Literal["round_robin", "least_busy", "latency", "least_work", "prefix"]
 
 
 class Settings(BaseSettings):
@@ -17,7 +17,7 @@ class Settings(BaseSettings):
     api_keys: str = ""
 
     # Routing
-    strategy: Strategy = "latency"
+    strategy: Strategy = "least_busy"  # simple, and best or close to it in our benchmarks
     max_inflight_per_worker: int = 8
     latency_half_life_s: float = 10.0  # how fast an old TTFT measurement is forgotten
 

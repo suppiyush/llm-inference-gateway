@@ -19,6 +19,7 @@ class Ticket:
 
     user: str
     cost: int  # estimated tokens
+    prompt_tokens: int = 0  # estimated
     blocks: list[int] = field(default_factory=list)
     tried: set[str] = field(default_factory=set)
     turn: asyncio.Future | None = None
@@ -93,13 +94,26 @@ class FairQueue:
 class Lease:
     """Permission to send one request to one worker. It must be finished exactly once."""
 
-    def __init__(self, scheduler: "Scheduler", worker: Worker) -> None:
+    def __init__(self, scheduler: "Scheduler", worker: Worker, prompt_tokens: int) -> None:
         self.scheduler = scheduler
         self.worker = worker
+        self.prompt_tokens = prompt_tokens
+        self.reading_prompt = True
+        worker.pending_tokens += prompt_tokens
+        self.tokens_ahead = worker.pending_tokens
         self.started = time.monotonic()
         self.finished = False
         self.is_trial = worker.breaker.start_request()
         worker.inflight += 1
+
+    def first_token(self, seconds: float) -> None:
+        self.worker.record_ttft(seconds, self.tokens_ahead)
+        self._prompt_was_read()
+
+    def _prompt_was_read(self) -> None:
+        if self.reading_prompt:
+            self.reading_prompt = False
+            self.worker.pending_tokens -= self.prompt_tokens
 
     def finish(self, success: bool | None) -> None:
         """`success` is None if the client cancelled. This never awaits, so a cancelled
@@ -107,6 +121,7 @@ class Lease:
         if self.finished:
             return
         self.finished = True
+        self._prompt_was_read()
         self.worker.inflight -= 1
         self.worker.breaker.finish_request(self.is_trial, success)
         self.scheduler.note_duration(time.monotonic() - self.started)
@@ -192,8 +207,8 @@ class Scheduler:
         ]
 
     def _grant(self, ticket: Ticket, candidates: list[Worker]) -> None:
-        worker = self.router.choose(candidates, ticket.blocks)
-        ticket.turn.set_result(Lease(self, worker))
+        worker = self.router.choose(candidates, ticket)
+        ticket.turn.set_result(Lease(self, worker, ticket.prompt_tokens))
 
     def note_duration(self, seconds: float) -> None:
         self.average_duration += 0.1 * (seconds - self.average_duration)

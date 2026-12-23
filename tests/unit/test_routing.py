@@ -3,7 +3,15 @@ from collections import Counter
 import pytest
 
 from gateway.breaker import CircuitBreaker
-from gateway.routing import LatencyAware, LeastBusy, PrefixAware, RoundRobin, prefix_blocks
+from gateway.routing import (
+    LatencyAware,
+    LeastBusy,
+    LeastWork,
+    PrefixAware,
+    RoundRobin,
+    prefix_blocks,
+)
+from gateway.scheduler import Ticket
 from gateway.workers import Worker
 
 
@@ -12,8 +20,12 @@ def workers():
     return [Worker(i, f"http://w{i}", CircuitBreaker()) for i in range(3)]
 
 
+def ticket(blocks=(), prompt_tokens=100):
+    return Ticket("alice", 100, prompt_tokens, list(blocks))
+
+
 def names(router, workers, count, blocks=()):
-    return [router.choose(workers, list(blocks)).name for _ in range(count)]
+    return [router.choose(workers, ticket(blocks)).name for _ in range(count)]
 
 
 def test_round_robin_takes_turns_and_skips_missing_workers(workers):
@@ -56,7 +68,7 @@ class TestLatencyAware:
         router = self.router()
         picked = Counter()
         for _ in range(30):
-            worker = router.choose(workers, [])
+            worker = router.choose(workers, ticket())
             worker.inflight += 1
             picked[worker.name] += 1
         assert picked == {"w0": 10, "w1": 10, "w2": 10}
@@ -71,6 +83,36 @@ class TestLatencyAware:
         assert names(router, workers, 1) == ["w2"]
 
 
+class TestLeastWork:
+    def router(self):
+        return LeastWork(half_life_s=1e9)
+
+    def test_a_long_prompt_does_not_make_a_worker_look_slow(self, workers):
+        """The flaw of LatencyAware: w0 took longer only because it had more to read."""
+        workers[0].record_ttft(1.0, tokens_ahead=4000)
+        workers[1].record_ttft(0.05, tokens_ahead=200)
+        pair = workers[:2]
+        assert set(names(self.router(), pair, 2)) == {"w0", "w1"}
+        assert set(names(LatencyAware(1e9), pair, 2)) == {"w1"}
+
+    def test_avoids_a_worker_that_is_reading_a_long_prompt(self, workers):
+        for worker in workers:
+            worker.record_ttft(0.1, tokens_ahead=400)
+        workers[0].pending_tokens = 4000
+        workers[1].inflight = workers[2].inflight = 3
+        assert "w0" not in names(self.router(), workers, 4)
+
+    def test_avoids_a_slow_worker_until_the_others_have_more_to_do(self, workers):
+        for worker, seconds in zip(workers, (0.1, 0.1, 0.4), strict=True):
+            worker.record_ttft(seconds, tokens_ahead=400)
+        assert "w2" not in names(self.router(), workers, 4)
+        workers[0].pending_tokens = workers[1].pending_tokens = 1000
+        assert names(self.router(), workers, 1) == ["w2"]
+
+    def test_works_without_any_measurements(self, workers):
+        assert set(names(self.router(), workers, 3)) == {"w0", "w1", "w2"}
+
+
 class TestPrefixAware:
     long_prompt = prefix_blocks("system prompt " * 200)
 
@@ -80,7 +122,7 @@ class TestPrefixAware:
     def test_a_popular_prefix_does_not_overload_one_worker(self, workers):
         router = PrefixAware()
         for _ in range(30):
-            router.choose(workers, self.long_prompt).inflight += 1
+            router.choose(workers, ticket(self.long_prompt)).inflight += 1
         assert max(w.inflight for w in workers) <= 13  # an even share would be 10
 
     def test_unknown_prefix_goes_to_the_least_busy(self, workers):

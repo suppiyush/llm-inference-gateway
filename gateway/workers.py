@@ -25,12 +25,20 @@ class Worker:
         self.inflight = 0
         self.ttft: float | None = None  # moving average, in seconds
         self.ttft_updated_at = 0.0
+        # Used by least-work routing: prompt tokens sent to this worker that have not led to
+        # a first token yet, and averages that give the time it needs per prompt token.
+        self.pending_tokens = 0
+        self.average_wait = 0.0
+        self.average_tokens = 0.0
         self.prefixes: OrderedDict[int, None] = OrderedDict()  # used by prefix routing
 
     def available(self) -> bool:
         return self.healthy and self.breaker.allows_request()
 
-    def record_ttft(self, seconds: float) -> None:
+    def record_ttft(self, seconds: float, tokens_ahead: int = 1) -> None:
+        """`tokens_ahead` is the prompt text the worker had to read first, this one included."""
+        self.average_wait += TTFT_WEIGHT * (seconds - self.average_wait)
+        self.average_tokens += TTFT_WEIGHT * (tokens_ahead - self.average_tokens)
         if self.ttft is None:
             self.ttft = seconds
         else:

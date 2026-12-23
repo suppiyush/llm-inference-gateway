@@ -94,8 +94,9 @@ def read_job(raw: bytes, request_id: str, user: str, default_max_tokens: int) ->
 
     max_tokens = positive("max_completion_tokens", positive("max_tokens", default_max_tokens))
     text = "\n".join(f"{m.get('role')}: {m.get('content')}" for m in messages)
-    cost = len(text) // CHARS_PER_TOKEN + 1 + max_tokens * positive("n", 1)
-    return Job(request_id, user, body, Ticket(user, cost, prefix_blocks(text)))
+    prompt_tokens = len(text) // CHARS_PER_TOKEN + 1
+    cost = prompt_tokens + max_tokens * positive("n", 1)
+    return Job(request_id, user, body, Ticket(user, cost, prompt_tokens, prefix_blocks(text)))
 
 
 class WorkerStream:
@@ -260,7 +261,7 @@ class Proxy:
             raise
         now = time.monotonic()
         job.ttft = now - job.received
-        lease.worker.record_ttft(now - sent)
+        lease.first_token(now - sent)
         self.metrics.worker_ttft.labels(job.worker).observe(now - sent)
         self.metrics.ttft.labels(job.user).observe(job.ttft)
         return StreamedAnswer(self, job, lease, stream, events)
@@ -432,8 +433,7 @@ class StreamedAnswer(StreamingResponse):
             if tokens > 0 and seconds > 0:
                 proxy.metrics.speed.observe(tokens / seconds)
         else:  # cut short: one chunk is roughly one token
-            prompt = len(str(job.body["messages"])) // CHARS_PER_TOKEN
-            used = prompt + self.output_chunks
+            used = job.ticket.prompt_tokens + self.output_chunks
         proxy.finish(job, self.outcome, used)
 
 

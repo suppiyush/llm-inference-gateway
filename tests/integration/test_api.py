@@ -1,3 +1,5 @@
+import asyncio
+
 import openai
 import pytest
 
@@ -105,6 +107,17 @@ async def test_response_headers():
         unsafe = await c.client.get("/v1/nothing", headers={"X-Request-Id": "a b"})
         assert unsafe.status_code == 404
         assert unsafe.json()["error"]["message"]
+
+
+@pytest.mark.parametrize(
+    "strategy", ["round_robin", "least_busy", "latency", "least_work", "prefix"]
+)
+async def test_every_strategy_uses_all_workers(strategy):
+    async with cluster(workers=3, strategy=strategy) as c:
+        replies = await asyncio.gather(*(c.chat(f"{i} " * 300, stream=True) for i in range(24)))
+        assert all(reply.status_code == 200 for reply in replies)
+        assert all(engine.received >= 4 for engine in c.engines)
+        await c.assert_nothing_leaked()
 
 
 async def test_unicode_passes_through():

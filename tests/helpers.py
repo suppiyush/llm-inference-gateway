@@ -62,7 +62,7 @@ class Cluster:
 
         def clean() -> bool:
             scheduler = self.gateway.scheduler
-            busy = any(worker.inflight for worker in self.gateway.workers)
+            busy = any(w.inflight or w.pending_tokens for w in self.gateway.workers)
             return not (busy or len(scheduler.queue) or scheduler.retries)
 
         await eventually(clean)

@@ -78,7 +78,7 @@ def routing() -> list[Variant]:
             {**NO_CAP, "strategy": strategy},
         )
         for name, (workers, rate) in clusters.items()
-        for strategy in ("round_robin", "least_busy", "latency")
+        for strategy in ("round_robin", "least_busy", "latency", "least_work")
     ]
 
 

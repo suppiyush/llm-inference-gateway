@@ -16,7 +16,7 @@ class RoundRobin:
     def __init__(self) -> None:
         self.last = -1
 
-    def choose(self, candidates: list[Worker], blocks: list[int]) -> Worker:
+    def choose(self, candidates: list[Worker], ticket) -> Worker:
         after_last = [w for w in candidates if w.index > self.last]
         worker = min(after_last or candidates, key=lambda w: w.index)
         self.last = worker.index
@@ -29,9 +29,9 @@ class LeastBusy:
     def __init__(self) -> None:
         self.ties = RoundRobin()
 
-    def choose(self, candidates: list[Worker], blocks: list[int]) -> Worker:
+    def choose(self, candidates: list[Worker], ticket) -> Worker:
         fewest = min(w.inflight for w in candidates)
-        return self.ties.choose([w for w in candidates if w.inflight == fewest], blocks)
+        return self.ties.choose([w for w in candidates if w.inflight == fewest], ticket)
 
 
 class LatencyAware:
@@ -47,7 +47,7 @@ class LatencyAware:
         self.clock = clock
         self.ties = LeastBusy()
 
-    def choose(self, candidates: list[Worker], blocks: list[int]) -> Worker:
+    def choose(self, candidates: list[Worker], ticket) -> Worker:
         known = [w.ttft for w in candidates if w.ttft is not None]
         best = min(known, default=1.0)
 
@@ -55,13 +55,42 @@ class LatencyAware:
             return self.expected_ttft(worker, best) * (worker.inflight + 1)
 
         lowest = min(score(w) for w in candidates)
-        return self.ties.choose([w for w in candidates if score(w) <= lowest * 1.0001], blocks)
+        return self.ties.choose([w for w in candidates if score(w) <= lowest * 1.0001], ticket)
 
     def expected_ttft(self, worker: Worker, best: float) -> float:
         if worker.ttft is None:
             return best  # no data yet: assume it is as good as the best one
         age = max(0.0, self.clock() - worker.ttft_updated_at)
         return best + (worker.ttft - best) * 0.5 ** (age / self.half_life_s)
+
+
+class LeastWork:
+    """Pick the worker expected to reach this request's first token soonest:
+
+        (prompt tokens it still has to read, including this one) x (its time per token)
+
+    TTFT alone is a poor guide, because it depends more on the prompt's length than on the
+    worker. Dividing by the amount of text separates the two.
+    """
+
+    def __init__(self, half_life_s: float, clock: Callable[[], float] = time.monotonic) -> None:
+        self.half_life_s = half_life_s
+        self.clock = clock
+        self.ties = LeastBusy()
+
+    def choose(self, candidates: list[Worker], ticket) -> Worker:
+        measured = {w.index: w.average_wait / w.average_tokens for w in candidates if w.ttft}
+        best = min(measured.values(), default=1.0)
+
+        def expected(worker: Worker) -> float:
+            pace = measured.get(worker.index, best)
+            age = max(0.0, self.clock() - worker.ttft_updated_at)
+            pace = best + (pace - best) * 0.5 ** (age / self.half_life_s)
+            return pace * (worker.pending_tokens + ticket.prompt_tokens)
+
+        # Paces are measurements, so small differences are treated as a tie.
+        soonest = min(expected(w) for w in candidates)
+        return self.ties.choose([w for w in candidates if expected(w) <= soonest * 1.2], ticket)
 
 
 class PrefixAware:
@@ -75,17 +104,17 @@ class PrefixAware:
         self.load_factor = load_factor
         self.fallback = LeastBusy()
 
-    def choose(self, candidates: list[Worker], blocks: list[int]) -> Worker:
+    def choose(self, candidates: list[Worker], ticket) -> Worker:
         in_progress = sum(w.inflight for w in candidates) + 1
         limit = math.ceil(self.load_factor * in_progress / len(candidates))
         roomy = [w for w in candidates if w.inflight < limit]
-        matches = {w.index: self.matching_blocks(w, blocks) for w in roomy}
+        matches = {w.index: self.matching_blocks(w, ticket.blocks) for w in roomy}
         longest = max(matches.values(), default=0)
         if longest:
-            worker = self.fallback.choose([w for w in roomy if matches[w.index] == longest], blocks)
+            worker = self.fallback.choose([w for w in roomy if matches[w.index] == longest], ticket)
         else:
-            worker = self.fallback.choose(candidates, blocks)
-        self.remember(worker, blocks)
+            worker = self.fallback.choose(candidates, ticket)
+        self.remember(worker, ticket.blocks)
         return worker
 
     @staticmethod
@@ -123,6 +152,8 @@ def make_router(strategy: str, latency_half_life_s: float):
         return LeastBusy()
     if strategy == "latency":
         return LatencyAware(latency_half_life_s)
+    if strategy == "least_work":
+        return LeastWork(latency_half_life_s)
     if strategy == "prefix":
         return PrefixAware()
     raise ValueError(f"unknown strategy: {strategy}")

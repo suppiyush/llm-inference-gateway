@@ -21,6 +21,12 @@ services:
       ${VLLM_ARGS:---max-model-len 2048 --gpu-memory-utilization 0.8 --max-num-seqs 8}
     # No ports are published: vLLM's /metrics and /health have no login.
     ipc: host
+    environment:
+      # Set to 1 in .env if the driver is a minor CUDA version behind the image.
+      NVIDIA_DISABLE_REQUIRE: ${NVIDIA_DISABLE_REQUIRE:-}
+      # Use the driver's own CUDA library. The image also has a "compat" copy, which only
+      # works on datacentre GPUs and is otherwise found first.
+      LD_LIBRARY_PATH: /usr/lib/x86_64-linux-gnu:/usr/local/nvidia/lib64:/usr/local/cuda/lib64
     volumes: ["models:/root/.cache/huggingface"]
     deploy:
       resources:
