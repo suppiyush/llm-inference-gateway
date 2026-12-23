@@ -17,7 +17,7 @@ class Settings(BaseSettings):
     api_keys: str = ""
 
     # Routing
-    strategy: Strategy = "least_busy"  # simple, and best or close to it in our benchmarks
+    strategy: Strategy = "least_busy"  # least_work did better, but only in simulation
     max_inflight_per_worker: int = 8
     latency_half_life_s: float = 10.0  # how fast an old TTFT measurement is forgotten
 

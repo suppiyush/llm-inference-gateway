@@ -194,10 +194,11 @@ class Proxy:
 
     def _request(self, job: Job, lease: Lease) -> httpx.Request:
         headers = {"Content-Type": "application/json", "X-Request-Id": job.id}
+        headers["Host"] = lease.worker.name  # the address below may be a bare IP
         headers["Accept-Encoding"] = "identity"  # compressed streams would be delayed
         if self.settings.worker_api_key:
             headers["Authorization"] = f"Bearer {self.settings.worker_api_key}"
-        url = f"{lease.worker.url}/v1/chat/completions"
+        url = f"{lease.worker.address}/v1/chat/completions"
         return self.client.build_request("POST", url, content=job.worker_body(), headers=headers)
 
     # ---- non-streaming -----------------------------------------------------------------
@@ -212,7 +213,7 @@ class Proxy:
         except httpx.HTTPError as error:
             raise WorkerFailed("connection") from error
         if reply.status_code >= 500:
-            raise WorkerFailed(f"http_{reply.status_code}")
+            raise WorkerFailed("http_5xx")
         if reply.status_code >= 400:
             return self._client_mistake(job, lease, reply)
         usage = sse.parse_chunk(reply.content).get("usage") or {}
@@ -247,7 +248,7 @@ class Proxy:
                 if reply.status_code >= 400:
                     await reply.aread()
                     if reply.status_code >= 500:
-                        raise WorkerFailed(f"http_{reply.status_code}")
+                        raise WorkerFailed("http_5xx")
                     return self._client_mistake(job, lease, reply)
                 stream = WorkerStream(reply)
                 events = await self._read_until_first_token(stream)
@@ -285,7 +286,13 @@ class Proxy:
 
     def worker_failed(self, job: Job, failure: WorkerFailed) -> None:
         self.metrics.worker_failures.labels(job.worker, failure.reason).inc()
-        log.warning("request=%s worker=%s failure=%s", job.id, job.worker, failure.reason)
+        log.warning(
+            "request=%s worker=%s failure=%s cause=%r",
+            job.id,
+            job.worker,
+            failure.reason,
+            failure.__cause__,
+        )
 
     def _count_usage(self, job: Job, usage: dict) -> int:
         prompt = usage.get("prompt_tokens") or 0

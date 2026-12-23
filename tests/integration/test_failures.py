@@ -8,6 +8,8 @@ import httpx
 import openai
 import pytest
 
+from simworker.app import create_app as create_worker
+from simworker.engine import SimConfig
 from tests.helpers import (
     DONE,
     ROLE,
@@ -16,6 +18,7 @@ from tests.helpers import (
     eventually,
     read_events,
     scripted_worker,
+    serve,
     text_of,
 )
 
@@ -62,6 +65,8 @@ async def test_failover_on_500_and_dropped_connection(stream):
         assert response.status_code == 200
         assert response.headers["x-routed-worker"] == c.gateway.workers[2].name
         assert c.metric("retries_total") == 2
+        first = c.gateway.workers[0].name
+        assert c.metric("worker_failures_total", worker=first, reason="http_5xx") == 1
         await c.assert_nothing_leaked()
 
 
@@ -285,6 +290,29 @@ async def test_queued_request_continues_when_a_worker_recovers():
         assert response.headers["x-routed-worker"] == c.gateway.workers[1].name
         assert not first.done()
         await first
+
+
+async def test_slow_name_lookups_do_not_affect_healthy_workers(monkeypatch):
+    """When a container dies, looking up its name can take seconds, and lookups share a few
+    threads. So one dead worker could make requests to all the others time out."""
+    loop = asyncio.get_running_loop()
+    real_lookup = loop.getaddrinfo
+    stuck = False
+
+    async def lookup(host, *args, **options):
+        if stuck:
+            await asyncio.sleep(3600)
+        return await real_lookup("127.0.0.1", *args, **options)
+
+    async with serve(create_worker(SimConfig(), "sim-model")) as worker:
+        monkeypatch.setattr(loop, "getaddrinfo", lookup)
+        url = worker.replace("127.0.0.1", "worker.test")
+        async with cluster(workers=0, extra_urls=[url], connect_timeout_s=0.3) as c:
+            assert (await c.chat()).status_code == 200
+            stuck = True
+            await asyncio.sleep(2.2)  # until the open connection is too old to be used again
+            assert (await c.chat()).status_code == 200
+            assert c.gateway.workers[0].healthy
 
 
 async def test_gateway_starts_while_workers_are_down():

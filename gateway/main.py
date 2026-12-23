@@ -34,7 +34,9 @@ class Gateway:
             Worker(i, url, CircuitBreaker(settings.breaker_failures, settings.breaker_open_s))
             for i, url in enumerate(settings.worker_urls())
         ]
-        self.metrics = Metrics()
+        self.metrics = Metrics(
+            [w.name for w in self.workers], sorted(set(self.users_by_key.values()))
+        )
         self.scheduler = Scheduler(
             self.workers,
             make_router(settings.strategy, settings.latency_half_life_s),
@@ -80,6 +82,9 @@ class Gateway:
 
     async def close(self) -> None:
         await self.proxy.drain()
+        for worker in self.workers:
+            if worker.lookup:
+                worker.lookup.cancel()
         await self.client.aclose()
         await self.limits.close()
 
@@ -121,7 +126,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         for worker in filter(Worker.available, gateway.workers):
             try:
                 reply = await gateway.client.get(
-                    f"{worker.url}/v1/models", headers=headers, timeout=5
+                    f"{worker.address}/v1/models",
+                    headers={"Host": worker.name, **headers},
+                    timeout=5,
                 )
             except httpx.HTTPError:
                 continue

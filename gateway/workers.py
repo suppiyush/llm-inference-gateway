@@ -2,8 +2,10 @@
 
 import asyncio
 import logging
+import socket
 import time
 from collections import OrderedDict
+from urllib.parse import urlsplit
 
 import httpx
 
@@ -19,6 +21,8 @@ class Worker:
         self.index = index
         self.url = url
         self.name = url.split("://")[-1]
+        self.address = url  # the same URL, with an IP address once it has been looked up
+        self.lookup: asyncio.Task | None = None
         self.breaker = breaker
         self.healthy = False  # until the first health check passes
         self.failed_checks = 0
@@ -34,6 +38,32 @@ class Worker:
 
     def available(self) -> bool:
         return self.healthy and self.breaker.allows_request()
+
+    def refresh_address(self) -> asyncio.Task:
+        """Look up the worker's name in the background, one lookup at a time.
+
+        Requests never wait for a lookup. When a container dies, looking up its name can take
+        seconds, and all lookups share a few threads. If requests did their own, one dead
+        worker could make connections to every healthy worker time out.
+        """
+        if self.lookup is None or self.lookup.done():
+            self.lookup = asyncio.create_task(self._look_up())
+        return self.lookup
+
+    async def _look_up(self) -> None:
+        parts = urlsplit(self.url)
+        if parts.scheme != "http":
+            return  # an HTTPS certificate needs the name
+        loop = asyncio.get_running_loop()
+        try:
+            found = await loop.getaddrinfo(
+                parts.hostname, parts.port or 80, type=socket.SOCK_STREAM
+            )
+        except OSError:
+            return  # keep the last known address
+        found.sort(key=lambda entry: entry[0] != socket.AF_INET)  # IPv4 first
+        host, port = found[0][4][:2]
+        self.address = f"http://[{host}]:{port}" if ":" in host else f"http://{host}:{port}"
 
     def record_ttft(self, seconds: float, tokens_ahead: int = 1) -> None:
         """`tokens_ahead` is the prompt text the worker had to read first, this one included."""
@@ -62,7 +92,11 @@ async def check_all(
     async def check(worker: Worker) -> None:
         try:
             async with asyncio.timeout(timeout_s):
-                passed = (await client.get(f"{worker.url}/health")).status_code == 200
+                lookup = worker.refresh_address()
+                if not worker.healthy:
+                    await asyncio.shield(lookup)  # it may have come back somewhere else
+                reply = await client.get(f"{worker.address}/health", headers={"Host": worker.name})
+                passed = reply.status_code == 200
         except (httpx.HTTPError, TimeoutError):
             passed = False
         worker.record_check(passed, failures_allowed)

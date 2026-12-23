@@ -15,14 +15,16 @@ No GPU or real model was involved. Each value is the median of the runs, with th
 
 | Workers | Strategy | TTFT P50 | TTFT P99 | Cache hit % | Failed |
 | --- | --- | --- | --- | --- | --- |
-| all_equal | latency | 262 (89–293) | 1,377 (1,183–1,531) | 0 (0–0) | 0 of 2655 |
-| all_equal | least_busy | 40 (36–106) | 863 (779–1,000) | 0 (0–0) | 0 of 2655 |
-| all_equal | round_robin | 42 (37–115) | 785 (728–1,288) | 0 (0–0) | 0 of 2655 |
-| one_slow | latency | 244 (169–329) | 1,913 (1,456–4,775) | 0 (0–0) | 0 of 2365 |
-| one_slow | least_busy | 55 (41–116) | 1,800 (1,179–1,915) | 0 (0–0) | 0 of 2365 |
-| one_slow | round_robin | 134 (116–279) | 11,627 (10,022–19,590) | 0 (0–0) | 0 of 2365 |
+| all_equal | latency | 246 (110–295) | 1,263 (980–1,506) | 0 (0–0) | 0 of 2655 |
+| all_equal | least_busy | 40 (37–120) | 895 (720–1,017) | 0 (0–0) | 0 of 2655 |
+| all_equal | least_work | 35 (33–38) | 577 (503–736) | 0 (0–0) | 0 of 2655 |
+| all_equal | round_robin | 42 (37–113) | 782 (732–1,286) | 0 (0–0) | 0 of 2655 |
+| one_slow | latency | 282 (230–310) | 1,682 (1,344–2,010) | 0 (0–0) | 0 of 2365 |
+| one_slow | least_busy | 49 (45–128) | 1,191 (1,073–1,796) | 0 (0–0) | 0 of 2365 |
+| one_slow | least_work | 39 (36–40) | 882 (766–1,559) | 0 (0–0) | 0 of 2365 |
+| one_slow | round_robin | 133 (119–279) | 11,623 (10,018–19,758) | 0 (0–0) | 0 of 2365 |
 
-30 valid runs, 0 thrown away.
+40 valid runs, 0 thrown away.
 
 ## Prefix-aware routing (ms)
 

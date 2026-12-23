@@ -727,7 +727,8 @@
             "lineWidth": 2,
             "fillOpacity": 8,
             "showPoints": "never"
-          }
+          },
+          "max": 1
         },
         "overrides": []
       },

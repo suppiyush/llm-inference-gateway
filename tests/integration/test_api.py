@@ -128,6 +128,10 @@ async def test_unicode_passes_through():
 
 async def test_metrics_and_health_pages():
     async with cluster() as c:
+        name = c.gateway.workers[0].name
+        before = (await c.client.get("/metrics")).text
+        assert f'worker_failures_total{{reason="connection",worker="{name}"}} 0.0' in before
+        assert 'gateway_requests_total{outcome="failed",user="bob"} 0.0' in before
         await c.chat(stream=True)
         page = (await c.client.get("/metrics")).text
         assert 'gateway_requests_total{outcome="ok",user="alice"} 1.0' in page

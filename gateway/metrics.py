@@ -7,11 +7,14 @@ from gateway.workers import Worker
 
 SECONDS = (0.01, 0.025, 0.05, 0.1, 0.2, 0.35, 0.5, 0.75, 1, 1.5, 2, 3, 5, 10, 20, 30, 60)
 SPEEDS = (1, 5, 10, 20, 30, 40, 50, 75, 100, 200, 500)
+OUTCOMES = ("ok", "client_error", "rejected", "failed", "cancelled")
+FAILURES = ("connection", "http_5xx", "error_event", "closed_early", "empty_answer")
+FAILURES += ("first_token_timeout", "idle_timeout", "total_timeout")
 CIRCUIT_VALUES = {CLOSED: 0, HALF_OPEN: 1, OPEN: 2}
 
 
 class Metrics:
-    def __init__(self) -> None:
+    def __init__(self, workers: list[str], users: list[str]) -> None:
         registry = self.registry = CollectorRegistry()
 
         def counter(name, text, *labels):
@@ -40,6 +43,15 @@ class Metrics:
         self.retries = counter("retries", "Requests moved to another worker")
         self.limited = counter("limited", "Requests over a rate limit", "user", "kind")
         self.limits_unavailable = counter("limits_unavailable", "Times that Redis failed")
+
+        # Start these at 0. Prometheus cannot see the first increase of a counter that did not
+        # exist before, so the first failure would be missing from the graphs.
+        for worker in workers:
+            for reason in FAILURES:
+                self.worker_failures.labels(worker, reason)
+        for user in users:
+            for outcome in OUTCOMES:
+                self.requests.labels(user, outcome)
 
         self.queue_length = gauge("queue_length", "Requests waiting for a worker")
         self.worker_inflight = gauge("worker_inflight", "Requests in progress", "worker")
