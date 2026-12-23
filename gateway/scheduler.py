@@ -22,6 +22,7 @@ class Ticket:
     blocks: list[int] = field(default_factory=list)
     tried: set[str] = field(default_factory=set)
     turn: asyncio.Future | None = None
+    charged: bool = False  # True once the user has paid for this turn
 
 
 class NoWorkerAvailable(Exception):
@@ -68,6 +69,7 @@ class FairQueue:
         ticket = self.waiting[group].popleft()
         self.level = self.served[group]
         self.served[group] += ticket.cost
+        ticket.charged = True
         if not self.waiting[group]:
             del self.waiting[group]
         return ticket
@@ -78,11 +80,14 @@ class FairQueue:
         if not self.waiting[group]:
             del self.waiting[group]
 
-    def correct(self, user: str, difference: float) -> None:
-        """Replace the estimate with what the request really used."""
-        group = self._group(user)
-        if group in self.served:
-            self.served[group] += difference
+    def correct(self, ticket: Ticket, used: int) -> None:
+        """Replace the estimate with what the request really used.
+
+        A request that never got its turn was not charged, so it gets nothing back.
+        Otherwise a user could gain priority by sending requests that are refused.
+        """
+        if ticket.charged:
+            self.served[self._group(ticket.user)] += used - ticket.cost
 
 
 class Lease:

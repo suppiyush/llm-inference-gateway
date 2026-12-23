@@ -130,6 +130,28 @@ async def test_a_flood_does_not_block_another_user():
         c.assert_nothing_leaked()
 
 
+async def test_being_refused_does_not_raise_priority():
+    """alice keeps sending far too much. bob must still get about half of the turns."""
+    config = {"token_interval_s": 0.01}
+    options = {"max_inflight_per_worker": 1, "max_queue_per_user": 5}
+    async with cluster(worker_config=config, **options) as c:
+        served = []
+
+        async def keep_sending(key, at_once):
+            async def loop():
+                while len(served) < 30:
+                    if (await c.chat(key=key)).status_code == 200:
+                        served.append(key)
+                    else:
+                        await asyncio.sleep(0.01)
+
+            await asyncio.gather(*(loop() for _ in range(at_once)))
+
+        await asyncio.gather(keep_sending("alice-key", 12), keep_sending("bob-key", 3))
+        assert c.metric("requests_total", user="alice", outcome="rejected") > 10
+        assert served[:30].count("bob-key") >= 12
+
+
 async def test_full_queue_answers_at_once():
     config = {"token_interval_s": 0.05}
     options = {"max_inflight_per_worker": 1, "max_queue": 3, "max_queue_per_user": 2}

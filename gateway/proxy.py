@@ -299,9 +299,8 @@ class Proxy:
             return
         job.finished = True
         self.metrics.requests.labels(job.user, outcome).inc()
-        difference = tokens_used - job.ticket.cost
-        self.scheduler.queue.correct(job.user, difference)
-        self.run_in_background(self.limits.correct(job.user, difference))
+        self.scheduler.queue.correct(job.ticket, tokens_used)
+        self.run_in_background(self.limits.correct(job.user, tokens_used - job.ticket.cost))
         log.info(
             "request=%s user=%s worker=%s outcome=%s attempts=%d ttft=%s total=%.3f",
             job.id,

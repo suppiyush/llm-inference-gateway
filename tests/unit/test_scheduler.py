@@ -47,11 +47,23 @@ class TestFairQueue:
 
     def test_correcting_an_estimate_changes_the_next_turn(self):
         queue = FairQueue()
-        for user in ("a", "b", "a", "b"):
-            queue.push(Ticket(user, 100))
+        first = {user: Ticket(user, 100) for user in ("a", "b")}
+        for ticket in (*first.values(), Ticket("a", 100), Ticket("b", 100)):
+            queue.push(ticket)
         assert set(drain(queue, 2)) == {"a", "b"}
-        queue.correct("a", 500)
+        queue.correct(first["a"], used=600)
         assert drain(queue, 1) == ["b"]
+
+    def test_a_request_that_never_ran_earns_no_credit(self):
+        """Refused requests were never charged. A refund would reward flooding."""
+        queue = FairQueue()
+        for user in ("heavy", "light", "heavy", "light"):
+            queue.push(Ticket(user, 100))
+        drain(queue, 2)
+        for _ in range(50):
+            queue.correct(Ticket("heavy", 100), used=0)
+        assert set(drain(queue, 2)) == {"heavy", "light"}
+        assert queue.served["heavy"] == queue.served["light"]
 
 
 @pytest.fixture

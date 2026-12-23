@@ -1,0 +1,39 @@
+# One real vLLM worker on a local NVIDIA GPU, instead of the simulated ones:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.gpu.yml up --build --wait gateway vllm
+#
+# The defaults fit a 4 GB laptop GPU. For a bigger GPU, set VLLM_MODEL and VLLM_ARGS.
+services:
+  gateway:
+    environment:
+      GATEWAY_WORKERS: http://vllm:8000
+      GATEWAY_HEALTH_TIMEOUT_S: 3
+      GATEWAY_REQUESTS_PER_MINUTE: 0
+      GATEWAY_TOKENS_PER_MINUTE: 0
+    depends_on: !override
+      redis: { condition: service_healthy }
+      vllm: { condition: service_healthy }
+
+  vllm:
+    image: vllm/vllm-openai:v0.35.0
+    command: >-
+      --model ${VLLM_MODEL:-Qwen/Qwen2.5-0.5B-Instruct}
+      ${VLLM_ARGS:---max-model-len 2048 --gpu-memory-utilization 0.8 --max-num-seqs 8}
+    # No ports are published: vLLM's /metrics and /health have no login.
+    ipc: host
+    volumes: ["models:/root/.cache/huggingface"]
+    deploy:
+      resources:
+        reservations:
+          devices: [{ driver: nvidia, count: 1, capabilities: [gpu] }]
+    healthcheck:
+      test: [CMD, python3, -c, "import urllib.request as r; r.urlopen('http://localhost:8000/health')"]
+      interval: 5s
+      timeout: 4s
+      start_period: 15m
+
+  bench:
+    volumes: ["./bench/results:/app/bench/results"]
+
+volumes:
+  models:
