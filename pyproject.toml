@@ -1,0 +1,44 @@
+[project]
+name = "llm-gateway"
+version = "0.1.0"
+description = "OpenAI-compatible gateway that routes, streams and fails over across vLLM workers"
+requires-python = ">=3.13"
+dependencies = [
+    "fastapi",
+    "httpx",
+    "prometheus-client",
+    "pydantic-settings",
+    "redis",
+    "uvicorn",
+    "uvloop; sys_platform != 'win32'",
+    "httptools",
+]
+
+[dependency-groups]
+dev = [
+    "openai",
+    "psutil",
+    "pytest",
+    "pytest-asyncio",
+    "pytest-xdist>=3.9.0",
+    "ruff",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "ASYNC"]
+
+[tool.ruff.lint.per-file-ignores]
+# Tests wait on conditions with their own deadline, and start one real process.
+"tests/*" = ["ASYNC109", "ASYNC220"]

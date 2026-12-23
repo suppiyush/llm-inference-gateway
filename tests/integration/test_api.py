@@ -1,0 +1,123 @@
+import openai
+import pytest
+
+from tests.helpers import cluster, read_events, text_of
+
+
+def sdk(c, key="alice-key"):
+    return openai.AsyncOpenAI(base_url=f"{c.url}/v1", api_key=key, max_retries=0)
+
+
+async def test_official_client_only_needs_url_and_key():
+    async with cluster() as c, sdk(c) as client:
+        messages = [{"role": "user", "content": "hello"}]
+        models = await client.models.list()
+        model = models.data[0].id
+        answer = await client.chat.completions.create(model=model, messages=messages, max_tokens=5)
+        assert answer.usage.completion_tokens == 5
+
+        stream = await client.chat.completions.create(
+            model=model, messages=messages, max_completion_tokens=5, stream=True
+        )
+        text = "".join([chunk.choices[0].delta.content or "" async for chunk in stream])
+        assert text == answer.choices[0].message.content
+        c.assert_nothing_leaked()
+
+
+async def test_usage_chunk_only_reaches_clients_that_asked():
+    async with cluster() as c:
+        plain = read_events((await c.chat(stream=True)).text)
+        assert all(e == "[DONE]" or e["choices"] for e in plain)
+        assert plain[-1] == "[DONE]"
+
+        asked = await c.chat(stream=True, stream_options={"include_usage": True})
+        assert read_events(asked.text)[-2]["usage"]["completion_tokens"] == 5
+        # The gateway counted both answers, whether or not the client asked.
+        worker = c.gateway.workers[0].name
+        assert c.metric("tokens_total", worker=worker, kind="completion") == 10
+
+
+async def test_tokens_arrive_as_they_are_made():
+    """Buffering anywhere would make all the chunks arrive together."""
+    import time
+
+    async with cluster(worker_config={"token_interval_s": 0.05}) as c:
+        arrivals = []
+        body = {"model": "sim-model", "messages": [{"role": "user", "content": "x"}]}
+        body |= {"stream": True, "max_tokens": 8}
+        async with c.client.stream("POST", "/v1/chat/completions", json=body) as response:
+            async for _ in response.aiter_raw():
+                arrivals.append(time.perf_counter())
+        assert len(arrivals) >= 6
+        assert arrivals[-1] - arrivals[0] > 0.2
+
+
+@pytest.mark.parametrize("header", [{}, {"Authorization": "Bearer wrong"}, {"Authorization": "x"}])
+async def test_bad_keys_are_refused(header):
+    async with cluster() as c:
+        c.client.headers.pop("Authorization")
+        for method, path in (("POST", "/v1/chat/completions"), ("GET", "/v1/models")):
+            response = await c.client.request(method, path, headers=header, json={})
+            assert response.status_code == 401
+            assert response.json()["error"]["code"] == "invalid_api_key"
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        b"not json",
+        b"[]",
+        b'{"messages": [{"role": "user", "content": "x"}]}',
+        b'{"model": "m", "messages": []}',
+        b'{"model": "m", "messages": ["x"]}',
+        b'{"model": "m", "messages": [{}], "max_tokens": -1}',
+        b'{"model": "m", "messages": [{}], "max_tokens": true}',
+        b'{"model": "m", "messages": [{}], "stream": "yes"}',
+    ],
+)
+async def test_invalid_bodies_get_an_openai_style_400(body):
+    async with cluster() as c:
+        response = await c.client.post("/v1/chat/completions", content=body)
+        assert response.status_code == 400
+        assert set(response.json()["error"]) == {"message", "type", "param", "code"}
+
+
+async def test_worker_4xx_is_passed_on_without_blame_or_retry():
+    async with cluster(workers=2, breaker_failures=1) as c:
+        for stream in (True, False):
+            response = await c.chat(model="missing", stream=stream)
+            assert response.status_code == 404
+            assert "missing" in response.json()["error"]["message"]
+        assert c.metric("retries_total") == 0
+        assert all(w.available() for w in c.gateway.workers)
+        c.assert_nothing_leaked()
+
+
+async def test_response_headers():
+    async with cluster() as c:
+        response = await c.client.post(
+            "/v1/chat/completions",
+            json={"model": "sim-model", "messages": [{"role": "user", "content": "x"}]},
+            headers={"X-Request-Id": "trace-1"},
+        )
+        assert response.headers["x-request-id"] == "trace-1"
+        assert response.headers["x-routed-worker"] == c.gateway.workers[0].name
+        unsafe = await c.client.get("/v1/nothing", headers={"X-Request-Id": "a b"})
+        assert unsafe.status_code == 404
+        assert unsafe.json()["error"]["message"]
+
+
+async def test_unicode_passes_through():
+    async with cluster() as c:
+        events = read_events((await c.chat("नमस्ते 👋", stream=True)).text)
+        assert text_of(events)
+
+
+async def test_metrics_and_health_pages():
+    async with cluster() as c:
+        await c.chat(stream=True)
+        page = (await c.client.get("/metrics")).text
+        assert 'gateway_requests_total{outcome="ok",user="alice"} 1.0' in page
+        assert "gateway_circuit_state" in page
+        health = (await c.client.get("/health")).json()
+        assert health["workers"][0]["healthy"] is True

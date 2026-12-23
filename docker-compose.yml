@@ -1,0 +1,90 @@
+# docker compose up --build
+#
+# Gateway:    http://localhost:8000
+# Grafana:    http://localhost:3000  (no login needed)
+# Prometheus: http://localhost:9090
+name: llm-gateway
+
+x-worker: &worker
+  build: { context: ., target: app }
+  command: uvicorn simworker.app:create_app --factory --host 0.0.0.0 --port 8001 --no-access-log
+
+services:
+  gateway:
+    build: { context: ., target: app }
+    ports: ["127.0.0.1:${GATEWAY_PORT:-8000}:8000"]
+    environment:
+      GATEWAY_WORKERS: http://worker1:8001,http://worker2:8001,http://worker3:8001
+      # Local demo keys only. Set your own in .env for anything else.
+      GATEWAY_API_KEYS: ${GATEWAY_API_KEYS:-demo-alice:alice,demo-bob:bob}
+      GATEWAY_STRATEGY: ${GATEWAY_STRATEGY:-latency}
+      GATEWAY_REDIS_URL: redis://redis:6379
+      GATEWAY_REQUESTS_PER_MINUTE: ${GATEWAY_REQUESTS_PER_MINUTE:-600}
+      GATEWAY_TOKENS_PER_MINUTE: ${GATEWAY_TOKENS_PER_MINUTE:-200000}
+    depends_on:
+      redis: { condition: service_healthy }
+      worker1: { condition: service_started }
+      worker2: { condition: service_started }
+      worker3: { condition: service_started }
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request as r; r.urlopen('http://localhost:8000/health')"]
+      interval: 5s
+      timeout: 3s
+      start_interval: 1s
+      start_period: 15s
+
+  worker1:
+    <<: *worker
+  worker2:
+    <<: *worker
+  worker3: # a slower machine, so that routing has something to do
+    <<: *worker
+    environment: { SIM_SPEED: "0.4" }
+
+  redis:
+    image: redis:8-alpine
+    command: redis-server --save "" --appendonly no
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 2s
+
+  prometheus:
+    image: prom/prometheus:v3.8.0
+    ports: ["127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"]
+    volumes: ["./deploy/prometheus.yml:/etc/prometheus/prometheus.yml:ro"]
+
+  grafana:
+    image: grafana/grafana:12.3.0
+    ports: ["127.0.0.1:${GRAFANA_PORT:-3000}:3000"]
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/gateway.json
+    volumes:
+      - ./deploy/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./deploy/grafana/dashboards:/etc/grafana/dashboards:ro
+
+  # The services below only run when asked for, for example:
+  #   docker compose run --rm demo
+  demo:
+    profiles: [tools]
+    build: { context: ., target: dev }
+    command: python scripts/demo.py --url http://gateway:8000
+    depends_on:
+      gateway: { condition: service_healthy }
+
+  tests:
+    profiles: [tools]
+    build: { context: ., target: dev }
+    environment: { TEST_REDIS_URL: "redis://redis:6379/1" }
+    depends_on:
+      redis: { condition: service_healthy }
+
+  bench:
+    profiles: [tools]
+    build: { context: ., target: dev }
+    command: python -m bench.run --help
+    volumes: ["./bench/results:/app/bench/results"]
+    environment: { BENCH_REDIS_URL: "redis://redis:6379/2" }
+    depends_on:
+      redis: { condition: service_healthy }
