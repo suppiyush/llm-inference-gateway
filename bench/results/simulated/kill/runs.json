@@ -1,0 +1,557 @@
+[
+ {
+  "variant": "health_checks_only",
+  "repeat": 0,
+  "attempt": 1,
+  "send_delay_p99_s": 0.00116,
+  "cpu_percent": 11.4,
+  "valid": true,
+  "workers": [
+   {
+    "running": 0,
+    "waiting": 0,
+    "received": 54,
+    "finished": 54,
+    "cancelled": 0,
+    "prompt_tokens": 34466,
+    "cached_tokens": 0
+   },
+   {
+    "running": 0,
+    "waiting": 0,
+    "received": 190,
+    "finished": 190,
+    "cancelled": 0,
+    "prompt_tokens": 133789,
+    "cached_tokens": 0
+   },
+   {
+    "running": 0,
+    "waiting": 0,
+    "received": 189,
+    "finished": 189,
+    "cancelled": 0,
+    "prompt_tokens": 127157,
+    "cached_tokens": 0
+   }
+  ]
+ },
+ {
+  "variant": "health_checks_only",
+  "repeat": 1,
+  "attempt": 1,
+  "send_delay_p99_s": 0.00119,
+  "cpu_percent": 11.4,
+  "valid": true,
+  "workers": [
+   {
+    "running": 0,
+    "waiting": 0,
+    "received": 42,
+    "finished": 42,
+    "cancelled": 0,
+    "prompt_tokens": 21611,
+    "cached_tokens": 0
+   },
+   {
+    "running": 0,
+    "waiting": 0,
+    "received": 165,
+    "finished": 165,
+    "cancelled": 0,
+    "prompt_tokens": 144206,
+    "cached_tokens": 0
+   },
+   {
+    "running": 0,
+    "waiting": 0,
+    "received": 164,
+    "finished": 164,
+    "cancelled": 0,
+    "prompt_tokens": 136210,
+    "cached_tokens": 0
+   }
+  ]
+ },
+ {
+  "variant": "health_checks_only",
+  "repeat": 2,
+  "attempt": 1,
+  "send_delay_p99_s": 0.00119,
+  "cpu_percent": 11.4,
+  "valid": true,
+  "workers": [
+   {
+    "running": 0,
+    "waiting": 0,
+    "received": 48,
+    "finished": 48,
+    "cancelled": 0,
+    "prompt_tokens": 37760,
+    "cached_tokens": 0
+   },
+   {
+    "running": 0,
+    "waiting": 0,
+    "received": 166,
+    "finished": 166,
+    "cancelled": 0,
+    "prompt_tokens": 147096,
+    "cached_tokens": 0
+   },
+   {
+    "running": 0,
+    "waiting": 0,
+    "received": 163,
+    "finished": 163,
+    "cancelled": 0,
+    "prompt_tokens": 155337,
+    "cached_tokens": 0
+   }
+  ]
+ },
+ {
+  "variant": "health_checks_only",
+  "repeat": 3,
+  "attempt": 1,
+  "send_delay_p99_s": 0.00122,
+  "cpu_percent": 12.1,
+  "valid": true,
+  "workers": [
+   {
+    "running": 0,
+    "waiting": 0,
+    "received": 38,
+    "finished": 38,
+    "cancelled": 0,
+    "prompt_tokens": 30769,
+    "cached_tokens": 0
+   },
+   {
+    "running": 0,
+    "waiting": 0,
+    "received": 167,
+    "finished": 167,
+    "cancelled": 0,
+    "prompt_tokens": 106223,
+    "cached_tokens": 0
+   },
+   {
+    "running": 0,
+    "waiting": 0,
+    "received": 153,
+    "finished": 153,
+    "cancelled": 0,
+    "prompt_tokens": 128290,
+    "cached_tokens": 0
+   }
+  ]
+ },
+ {
+  "variant": "health_checks_only",
+  "repeat": 4,
+  "attempt": 1,
+  "send_delay_p99_s": 0.00114,
+  "cpu_percent": 11.7,
+  "valid": true,
+  "workers": [
+   {
+    "running": 0,
+    "waiting": 0,
+    "received": 52,
+    "finished": 52,
+    "cancelled": 0,
+    "prompt_tokens": 36721,
+    "cached_tokens": 0
+   },
+   {
+    "running": 0,
+    "waiting": 0,
+    "received": 174,
+    "finished": 174,
+    "cancelled": 0,
+    "prompt_tokens": 119100,
+    "cached_tokens": 0
+   },
+   {
+    "running": 0,
+    "waiting": 0,
+    "received": 156,
+    "finished": 156,
+    "cancelled": 0,
+    "prompt_tokens": 127734,
+    "cached_tokens": 0
+   }
+  ]
+ },
+ {
+  "variant": "plus_breaker",
+  "repeat": 0,
+  "attempt": 1,
+  "send_delay_p99_s": 0.00121,
+  "cpu_percent": 12.0,
+  "valid": true,
+  "workers": [
+   {
+    "running": 0,
+    "waiting": 0,
+    "received": 53,
+    "finished": 53,
+    "cancelled": 0,
+    "prompt_tokens": 45241,
+    "cached_tokens": 0
+   },
+   {
+    "running": 0,
+    "waiting": 0,
+    "received": 212,
+    "finished": 212,
+    "cancelled": 0,
+    "prompt_tokens": 161398,
+    "cached_tokens": 0
+   },
+   {
+    "running": 0,
+    "waiting": 0,
+    "received": 206,
+    "finished": 206,
+    "cancelled": 0,
+    "prompt_tokens": 145751,
+    "cached_tokens": 0
+   }
+  ]
+ },
+ {
+  "variant": "plus_breaker",
+  "repeat": 1,
+  "attempt": 1,
+  "send_delay_p99_s": 0.00118,
+  "cpu_percent": 12.0,
+  "valid": true,
+  "workers": [
+   {
+    "running": 0,
+    "waiting": 0,
+    "received": 38,
+    "finished": 38,
+    "cancelled": 0,
+    "prompt_tokens": 40034,
+    "cached_tokens": 0
+   },
+   {
+    "running": 0,
+    "waiting": 0,
+    "received": 182,
+    "finished": 182,
+    "cancelled": 0,
+    "prompt_tokens": 150486,
+    "cached_tokens": 0
+   },
+   {
+    "running": 0,
+    "waiting": 0,
+    "received": 178,
+    "finished": 178,
+    "cancelled": 0,
+    "prompt_tokens": 140975,
+    "cached_tokens": 0
+   }
+  ]
+ },
+ {
+  "variant": "plus_breaker",
+  "repeat": 2,
+  "attempt": 1,
+  "send_delay_p99_s": 0.00123,
+  "cpu_percent": 11.3,
+  "valid": true,
+  "workers": [
+   {
+    "running": 0,
+    "waiting": 0,
+    "received": 48,
+    "finished": 48,
+    "cancelled": 0,
+    "prompt_tokens": 34982,
+    "cached_tokens": 0
+   },
+   {
+    "running": 0,
+    "waiting": 0,
+    "received": 186,
+    "finished": 186,
+    "cancelled": 0,
+    "prompt_tokens": 157281,
+    "cached_tokens": 0
+   },
+   {
+    "running": 0,
+    "waiting": 0,
+    "received": 181,
+    "finished": 181,
+    "cancelled": 0,
+    "prompt_tokens": 169693,
+    "cached_tokens": 0
+   }
+  ]
+ },
+ {
+  "variant": "plus_breaker",
+  "repeat": 3,
+  "attempt": 1,
+  "send_delay_p99_s": 0.00114,
+  "cpu_percent": 12.1,
+  "valid": true,
+  "workers": [
+   {
+    "running": 0,
+    "waiting": 0,
+    "received": 32,
+    "finished": 32,
+    "cancelled": 0,
+    "prompt_tokens": 31510,
+    "cached_tokens": 0
+   },
+   {
+    "running": 0,
+    "waiting": 0,
+    "received": 173,
+    "finished": 173,
+    "cancelled": 0,
+    "prompt_tokens": 125086,
+    "cached_tokens": 0
+   },
+   {
+    "running": 0,
+    "waiting": 0,
+    "received": 170,
+    "finished": 170,
+    "cancelled": 0,
+    "prompt_tokens": 131758,
+    "cached_tokens": 0
+   }
+  ]
+ },
+ {
+  "variant": "plus_breaker",
+  "repeat": 4,
+  "attempt": 1,
+  "send_delay_p99_s": 0.00118,
+  "cpu_percent": 11.7,
+  "valid": true,
+  "workers": [
+   {
+    "running": 0,
+    "waiting": 0,
+    "received": 50,
+    "finished": 50,
+    "cancelled": 0,
+    "prompt_tokens": 37055,
+    "cached_tokens": 0
+   },
+   {
+    "running": 0,
+    "waiting": 0,
+    "received": 183,
+    "finished": 183,
+    "cancelled": 0,
+    "prompt_tokens": 131185,
+    "cached_tokens": 0
+   },
+   {
+    "running": 0,
+    "waiting": 0,
+    "received": 179,
+    "finished": 179,
+    "cancelled": 0,
+    "prompt_tokens": 128047,
+    "cached_tokens": 0
+   }
+  ]
+ },
+ {
+  "variant": "plus_breaker_and_failover",
+  "repeat": 0,
+  "attempt": 1,
+  "send_delay_p99_s": 0.00127,
+  "cpu_percent": 12.2,
+  "valid": true,
+  "workers": [
+   {
+    "running": 0,
+    "waiting": 0,
+    "received": 56,
+    "finished": 56,
+    "cancelled": 0,
+    "prompt_tokens": 36085,
+    "cached_tokens": 0
+   },
+   {
+    "running": 0,
+    "waiting": 0,
+    "received": 221,
+    "finished": 221,
+    "cancelled": 0,
+    "prompt_tokens": 156769,
+    "cached_tokens": 0
+   },
+   {
+    "running": 0,
+    "waiting": 0,
+    "received": 192,
+    "finished": 192,
+    "cancelled": 0,
+    "prompt_tokens": 160839,
+    "cached_tokens": 0
+   }
+  ]
+ },
+ {
+  "variant": "plus_breaker_and_failover",
+  "repeat": 1,
+  "attempt": 1,
+  "send_delay_p99_s": 0.00115,
+  "cpu_percent": 12.1,
+  "valid": true,
+  "workers": [
+   {
+    "running": 0,
+    "waiting": 0,
+    "received": 36,
+    "finished": 36,
+    "cancelled": 0,
+    "prompt_tokens": 43276,
+    "cached_tokens": 0
+   },
+   {
+    "running": 0,
+    "waiting": 0,
+    "received": 181,
+    "finished": 181,
+    "cancelled": 0,
+    "prompt_tokens": 136372,
+    "cached_tokens": 0
+   },
+   {
+    "running": 0,
+    "waiting": 0,
+    "received": 178,
+    "finished": 178,
+    "cancelled": 0,
+    "prompt_tokens": 155543,
+    "cached_tokens": 0
+   }
+  ]
+ },
+ {
+  "variant": "plus_breaker_and_failover",
+  "repeat": 2,
+  "attempt": 1,
+  "send_delay_p99_s": 0.00115,
+  "cpu_percent": 11.6,
+  "valid": true,
+  "workers": [
+   {
+    "running": 0,
+    "waiting": 0,
+    "received": 47,
+    "finished": 47,
+    "cancelled": 0,
+    "prompt_tokens": 39924,
+    "cached_tokens": 0
+   },
+   {
+    "running": 0,
+    "waiting": 0,
+    "received": 187,
+    "finished": 187,
+    "cancelled": 0,
+    "prompt_tokens": 157354,
+    "cached_tokens": 0
+   },
+   {
+    "running": 0,
+    "waiting": 0,
+    "received": 186,
+    "finished": 186,
+    "cancelled": 0,
+    "prompt_tokens": 169459,
+    "cached_tokens": 0
+   }
+  ]
+ },
+ {
+  "variant": "plus_breaker_and_failover",
+  "repeat": 3,
+  "attempt": 1,
+  "send_delay_p99_s": 0.00117,
+  "cpu_percent": 11.3,
+  "valid": true,
+  "workers": [
+   {
+    "running": 0,
+    "waiting": 0,
+    "received": 34,
+    "finished": 34,
+    "cancelled": 0,
+    "prompt_tokens": 31232,
+    "cached_tokens": 0
+   },
+   {
+    "running": 0,
+    "waiting": 0,
+    "received": 175,
+    "finished": 175,
+    "cancelled": 0,
+    "prompt_tokens": 120594,
+    "cached_tokens": 0
+   },
+   {
+    "running": 0,
+    "waiting": 0,
+    "received": 174,
+    "finished": 174,
+    "cancelled": 0,
+    "prompt_tokens": 129891,
+    "cached_tokens": 0
+   }
+  ]
+ },
+ {
+  "variant": "plus_breaker_and_failover",
+  "repeat": 4,
+  "attempt": 1,
+  "send_delay_p99_s": 0.00117,
+  "cpu_percent": 11.4,
+  "valid": true,
+  "workers": [
+   {
+    "running": 0,
+    "waiting": 0,
+    "received": 50,
+    "finished": 50,
+    "cancelled": 0,
+    "prompt_tokens": 39051,
+    "cached_tokens": 0
+   },
+   {
+    "running": 0,
+    "waiting": 0,
+    "received": 184,
+    "finished": 184,
+    "cancelled": 0,
+    "prompt_tokens": 131449,
+    "cached_tokens": 0
+   },
+   {
+    "running": 0,
+    "waiting": 0,
+    "received": 178,
+    "finished": 178,
+    "cancelled": 0,
+    "prompt_tokens": 125738,
+    "cached_tokens": 0
+   }
+  ]
+ }
+]

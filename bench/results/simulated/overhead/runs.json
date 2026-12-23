@@ -1,0 +1,192 @@
+[
+ {
+  "variant": "10rps",
+  "repeat": 0,
+  "attempt": 1,
+  "send_delay_p99_s": 0.00201,
+  "cpu_percent": 1.6,
+  "valid": true,
+  "workers": [
+   {
+    "running": 0,
+    "waiting": 0,
+    "received": 370,
+    "finished": 370,
+    "cancelled": 0,
+    "prompt_tokens": 37370,
+    "cached_tokens": 0
+   }
+  ]
+ },
+ {
+  "variant": "10rps",
+  "repeat": 1,
+  "attempt": 1,
+  "send_delay_p99_s": 0.00231,
+  "cpu_percent": 1.3,
+  "valid": true,
+  "workers": [
+   {
+    "running": 0,
+    "waiting": 0,
+    "received": 385,
+    "finished": 385,
+    "cancelled": 0,
+    "prompt_tokens": 38885,
+    "cached_tokens": 0
+   }
+  ]
+ },
+ {
+  "variant": "10rps",
+  "repeat": 2,
+  "attempt": 1,
+  "send_delay_p99_s": 0.00193,
+  "cpu_percent": 1.4,
+  "valid": true,
+  "workers": [
+   {
+    "running": 0,
+    "waiting": 0,
+    "received": 367,
+    "finished": 367,
+    "cancelled": 0,
+    "prompt_tokens": 37067,
+    "cached_tokens": 0
+   }
+  ]
+ },
+ {
+  "variant": "10rps",
+  "repeat": 3,
+  "attempt": 1,
+  "send_delay_p99_s": 0.00202,
+  "cpu_percent": 1.6,
+  "valid": true,
+  "workers": [
+   {
+    "running": 0,
+    "waiting": 0,
+    "received": 327,
+    "finished": 327,
+    "cancelled": 0,
+    "prompt_tokens": 33027,
+    "cached_tokens": 0
+   }
+  ]
+ },
+ {
+  "variant": "10rps",
+  "repeat": 4,
+  "attempt": 1,
+  "send_delay_p99_s": 0.00212,
+  "cpu_percent": 1.5,
+  "valid": true,
+  "workers": [
+   {
+    "running": 0,
+    "waiting": 0,
+    "received": 371,
+    "finished": 371,
+    "cancelled": 0,
+    "prompt_tokens": 37471,
+    "cached_tokens": 0
+   }
+  ]
+ },
+ {
+  "variant": "60rps",
+  "repeat": 0,
+  "attempt": 1,
+  "send_delay_p99_s": 0.00147,
+  "cpu_percent": 6.1,
+  "valid": true,
+  "workers": [
+   {
+    "running": 0,
+    "waiting": 0,
+    "received": 2193,
+    "finished": 2193,
+    "cancelled": 0,
+    "prompt_tokens": 221493,
+    "cached_tokens": 0
+   }
+  ]
+ },
+ {
+  "variant": "60rps",
+  "repeat": 1,
+  "attempt": 1,
+  "send_delay_p99_s": 0.00124,
+  "cpu_percent": 5.2,
+  "valid": true,
+  "workers": [
+   {
+    "running": 0,
+    "waiting": 0,
+    "received": 2162,
+    "finished": 2162,
+    "cancelled": 0,
+    "prompt_tokens": 218362,
+    "cached_tokens": 0
+   }
+  ]
+ },
+ {
+  "variant": "60rps",
+  "repeat": 2,
+  "attempt": 1,
+  "send_delay_p99_s": 0.00124,
+  "cpu_percent": 5.0,
+  "valid": true,
+  "workers": [
+   {
+    "running": 0,
+    "waiting": 0,
+    "received": 2231,
+    "finished": 2231,
+    "cancelled": 0,
+    "prompt_tokens": 225331,
+    "cached_tokens": 0
+   }
+  ]
+ },
+ {
+  "variant": "60rps",
+  "repeat": 3,
+  "attempt": 1,
+  "send_delay_p99_s": 0.00124,
+  "cpu_percent": 4.9,
+  "valid": true,
+  "workers": [
+   {
+    "running": 0,
+    "waiting": 0,
+    "received": 2012,
+    "finished": 2012,
+    "cancelled": 0,
+    "prompt_tokens": 203212,
+    "cached_tokens": 0
+   }
+  ]
+ },
+ {
+  "variant": "60rps",
+  "repeat": 4,
+  "attempt": 1,
+  "send_delay_p99_s": 0.00131,
+  "cpu_percent": 5.1,
+  "valid": true,
+  "workers": [
+   {
+    "running": 0,
+    "waiting": 0,
+    "received": 2100,
+    "finished": 2100,
+    "cancelled": 0,
+    "prompt_tokens": 212100,
+    "cached_tokens": 0
+   }
+  ]
+ }
+]
