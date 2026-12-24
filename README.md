@@ -45,6 +45,12 @@ The dashboard is at <http://localhost:3000>. To see a failure, send some traffic
 
 ![Grafana dashboard while a worker is killed and restarted](docs/dashboard.png)
 
+For a quick look without Grafana, `/stats` shows each worker's health, load and speed:
+
+```bash
+curl -H "Authorization: Bearer demo-alice" http://localhost:8000/stats
+```
+
 If a port is taken, set `GATEWAY_PORT`, `GRAFANA_PORT` or `PROMETHEUS_PORT`. All settings are in [gateway/config.py](gateway/config.py).
 
 ## Design decisions
@@ -97,17 +103,33 @@ The breaker does most of the work. Answers that had already started cannot be sa
 - **Least work** was added after seeing that. It divides TTFT by the amount of text read. It did best, but the simulator reads one prompt at a time, which is exactly what this strategy assumes. It is not the default until it has been tested on several real GPUs.
 - With equal workers, least busy was no better than round robin.
 
+**Routing with long answers**, of up to 512 tokens. "Fastest finish" is least work plus the time to write the answer: its expected length times the worker's measured speed. The gateway learns how much of `max_tokens` answers really use.
+
+| Whole answer in ms | One slow worker: P50 | P95 | Equal workers: P50 | P95 |
+|---|---|---|---|---|
+| Round robin | 2,213 (2,181–2,317) | 9,251 (6,887–11,040) | 1,818 (1,760–1,927) | 4,724 (4,060–4,953) |
+| Least busy (default) | 2,079 (1,884–2,221) | 6,777 (5,330–7,563) | 1,799 (1,747–1,949) | 4,597 (4,059–4,915) |
+| Least work | 1,897 (1,804–1,986) | 4,544 (4,171–5,042) | 1,814 (1,761–1,945) | 4,657 (4,056–5,060) |
+| Fastest finish | 1,914 (1,812–2,093) | 4,527 (4,225–5,091) | 1,787 (1,740–1,907) | 4,712 (4,060–4,845) |
+
+- With a slow worker, fastest finish cut P95 by a third compared with least busy. **It was no better than least work**, because the simulated slow worker is equally slow at reading and writing, so reading speed alone already gives it away.
+- With equal workers, the strategy made no real difference.
+
 **Prefix-aware routing** cut P99 from 647 ms (542–703) to 394 ms (393–676) when each worker's cache could hold only some of the system prompts. When everything fitted in the cache, it made no real difference (393 ms for both). P50 did not improve in either case.
 
 **Gateway overhead:** 1.3 ms (1.3–1.4) added to P50 TTFT and 1.7 ms (1.5–2.7) to P99, at 60 requests per second.
 
 ### Real GPU: one vLLM worker on a laptop RTX 2050 (4 GB)
 
-vLLM 0.35.0 with Qwen2.5-0.5B-Instruct:
+| vLLM 0.35.0 with | Qwen2.5-0.5B-Instruct | Qwen2.5-3B-Instruct, 4-bit (AWQ) |
+|---|---|---|
+| Added to P50 TTFT by the gateway | 2.3 ms (2.0–3.6) | 3.2 ms (2.7–7.2) |
+| vLLM stops after a client disconnects | 0.03 s | 0.03 to 0.07 s |
+| Output with 1 request at a time | 105 tokens/s | 18 tokens/s |
+| Output with 8 at once | 731 tokens/s | 131 tokens/s |
+| Output with 16 at once (vLLM limited to 8) | 722 tokens/s | 128 tokens/s |
 
-- The official OpenAI client works, streaming and not.
-- When a client disconnects, vLLM stops generating within about 0.03 seconds.
-- The gateway added 2.3 ms (2.0–3.6) to P50 TTFT.
+The official OpenAI client works with both, streaming and not.
 
 With one worker, this says **nothing about routing or failover on real GPUs**.
 

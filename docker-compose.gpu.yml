@@ -2,7 +2,14 @@
 #
 #   docker compose -f docker-compose.yml -f docker-compose.gpu.yml up --build --wait gateway vllm
 #
-# The defaults fit a 4 GB laptop GPU. For a bigger GPU, set VLLM_MODEL and VLLM_ARGS.
+# The defaults fit a 4 GB laptop GPU. For another model, set VLLM_MODEL and VLLM_ARGS.
+#
+# A 3B model also fits in 4 GB if it is compressed to 4 bits. vLLM's automatic memory split
+# leaves no room for its cache there, so set the cache size (700 MB) by hand:
+#
+#   VLLM_MODEL=Qwen/Qwen2.5-3B-Instruct-AWQ
+#   VLLM_ARGS=--max-model-len 2048 --max-num-seqs 8 --max-num-batched-tokens 2048
+#     --enforce-eager --gpu-memory-utilization 0.78 --kv-cache-memory 734003200
 services:
   gateway:
     environment:

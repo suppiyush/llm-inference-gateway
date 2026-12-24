@@ -26,6 +26,21 @@ No GPU or real model was involved. Each value is the median of the runs, with th
 
 40 valid runs, 0 thrown away.
 
+## Routing with long answers (ms)
+
+| Workers | Strategy | Whole answer P50 | Whole answer P95 | TTFT P50 | TTFT P95 | Failed |
+| --- | --- | --- | --- | --- | --- | --- |
+| all_equal | fastest_finish | 1,787 (1,740–1,907) | 4,712 (4,060–4,845) | 35 (33–35) | 454 (423–470) | 0 of 951 |
+| all_equal | least_busy | 1,799 (1,747–1,949) | 4,597 (4,059–4,915) | 36 (34–37) | 462 (400–482) | 0 of 951 |
+| all_equal | least_work | 1,814 (1,761–1,945) | 4,657 (4,056–5,060) | 34 (32–35) | 452 (423–468) | 0 of 951 |
+| all_equal | round_robin | 1,818 (1,760–1,927) | 4,724 (4,060–4,953) | 35 (34–35) | 457 (411–480) | 0 of 951 |
+| one_slow | fastest_finish | 1,914 (1,812–2,093) | 4,527 (4,225–5,091) | 35 (32–37) | 449 (400–482) | 0 of 806 |
+| one_slow | least_busy | 2,079 (1,884–2,221) | 6,777 (5,330–7,563) | 37 (36–37) | 502 (450–1,018) | 0 of 806 |
+| one_slow | least_work | 1,897 (1,804–1,986) | 4,544 (4,171–5,042) | 34 (32–36) | 447 (398–478) | 0 of 806 |
+| one_slow | round_robin | 2,213 (2,181–2,317) | 9,251 (6,887–11,040) | 39 (35–41) | 502 (470–692) | 0 of 806 |
+
+40 valid runs, 0 thrown away.
+
 ## Prefix-aware routing (ms)
 
 | Workers | Strategy | TTFT P50 | TTFT P99 | Cache hit % | Failed |
