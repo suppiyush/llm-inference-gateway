@@ -8,6 +8,7 @@ Each request goes through the stages a vLLM request does:
 
 import asyncio
 import hashlib
+import random
 import time
 from collections import OrderedDict
 from dataclasses import dataclass, fields
@@ -25,6 +26,7 @@ class SimConfig:
     token_interval_s: float = 0.02  # gap between output tokens with one request running
     batch_slowdown: float = 0.05  # each extra running request adds 5% to that gap
     cache_blocks: int = 2000  # prefix cache size, in blocks
+    min_output_share: float = 1.0  # below 1, answers end early, at a random length
     # Failures
     healthy: bool = True  # False: /health returns 503
     error_rate_every: int = 0  # N: every Nth request gets a 500
@@ -135,6 +137,12 @@ class Engine:
                 self.finished += 1
             else:
                 self.cancelled += 1
+
+
+def answer_length(prompt: str, max_tokens: int, min_share: float) -> int:
+    """Random, but the same prompt always gets the same length."""
+    share = random.Random(prompt).uniform(min_share, 1.0)
+    return max(1, round(max_tokens * share))
 
 
 def count_tokens(text: str) -> int:

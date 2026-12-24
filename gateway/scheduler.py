@@ -20,6 +20,8 @@ class Ticket:
     user: str
     cost: int  # estimated tokens
     prompt_tokens: int = 0  # estimated
+    max_output: int = 0  # the most tokens the answer may have
+    expected_output: float = 0.0  # how many it will probably have
     blocks: list[int] = field(default_factory=list)
     tried: set[str] = field(default_factory=set)
     turn: asyncio.Future | None = None
@@ -150,6 +152,7 @@ class Scheduler:
         self.queue = FairQueue(fair)
         self.retries: deque[Ticket] = deque()  # already waited once, so they go first
         self.average_duration = 1.0
+        self.output_share = 1.0  # how much of its maximum an answer usually uses
 
     async def acquire(self, ticket: Ticket) -> Lease:
         """Wait for a worker. Raises NoWorkerAvailable or ApiError."""
@@ -217,11 +220,17 @@ class Scheduler:
         ]
 
     def _grant(self, ticket: Ticket, candidates: list[Worker]) -> None:
+        ticket.expected_output = ticket.max_output * self.output_share
         worker = self.router.choose(candidates, ticket)
         ticket.turn.set_result(Lease(self, worker, ticket.prompt_tokens))
 
     def note_duration(self, seconds: float) -> None:
         self.average_duration += 0.1 * (seconds - self.average_duration)
+
+    def note_output(self, ticket: Ticket, tokens: int) -> None:
+        """Clients often allow far more tokens than the answer needs, so learn the usual share."""
+        if tokens and ticket.max_output:
+            self.output_share += 0.1 * (tokens / ticket.max_output - self.output_share)
 
     def expected_wait(self) -> float:
         """Rough time to clear the queue, used for Retry-After (1 to 30 seconds)."""

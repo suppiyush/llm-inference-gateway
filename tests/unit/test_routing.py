@@ -4,6 +4,7 @@ import pytest
 
 from gateway.breaker import CircuitBreaker
 from gateway.routing import (
+    FastestFinish,
     LatencyAware,
     LeastBusy,
     LeastWork,
@@ -21,7 +22,7 @@ def workers():
 
 
 def ticket(blocks=(), prompt_tokens=100):
-    return Ticket("alice", 100, prompt_tokens, list(blocks))
+    return Ticket("alice", 100, prompt_tokens, blocks=list(blocks))
 
 
 def names(router, workers, count, blocks=()):
@@ -111,6 +112,40 @@ class TestLeastWork:
 
     def test_works_without_any_measurements(self, workers):
         assert set(names(self.router(), workers, 3)) == {"w0", "w1", "w2"}
+
+
+class TestFastestFinish:
+    """w0 reads prompts quickly but writes slowly. w1 is the other way round."""
+
+    @pytest.fixture
+    def pair(self, workers):
+        for worker, read_s, write_s in zip(workers[:2], (0.1, 0.4), (4.0, 1.0), strict=True):
+            worker.record_ttft(read_s, tokens_ahead=400)
+            worker.writing.record(write_s, tokens=100)
+        return workers[:2]
+
+    @pytest.mark.parametrize(("expected_output", "best"), [(1, "w0"), (500, "w1")])
+    def test_the_length_of_the_answer_decides(self, pair, expected_output, best):
+        request = ticket(prompt_tokens=400)
+        request.expected_output = expected_output
+        assert FastestFinish(1e9).choose(pair, request).name == best
+        assert LeastWork(1e9).choose(pair, request).name == "w0"  # ignores the answer
+
+    def test_a_slow_writer_is_tried_again_later(self, workers):
+        for worker, seconds in zip(workers, (1.0, 1.0, 5.0), strict=True):
+            worker.record_ttft(0.1, tokens_ahead=400)
+            worker.writing.record(seconds, tokens=100)
+        workers[0].inflight = workers[1].inflight = 1
+        now = workers[2].writing.updated_at
+        router = FastestFinish(half_life_s=10, clock=lambda: now)
+        request = ticket()
+        request.expected_output = 500
+        assert router.choose(workers, request).name != "w2"
+        now += 100
+        assert router.choose(workers, request).name == "w2"
+
+    def test_works_without_any_measurements(self, workers):
+        assert set(names(FastestFinish(10), workers, 3)) == {"w0", "w1", "w2"}
 
 
 class TestPrefixAware:

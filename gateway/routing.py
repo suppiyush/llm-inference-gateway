@@ -4,7 +4,7 @@ import math
 import time
 from collections.abc import Callable
 
-from gateway.workers import Worker
+from gateway.workers import Pace, Worker
 
 BLOCK_CHARS = 256  # about 64 tokens, the block size of vLLM's prefix cache
 MAX_REMEMBERED_BLOCKS = 4096  # per worker
@@ -79,18 +79,43 @@ class LeastWork:
         self.ties = LeastBusy()
 
     def choose(self, candidates: list[Worker], ticket) -> Worker:
-        measured = {w.index: w.average_wait / w.average_tokens for w in candidates if w.ttft}
-        best = min(measured.values(), default=1.0)
-
-        def expected(worker: Worker) -> float:
-            pace = measured.get(worker.index, best)
-            age = max(0.0, self.clock() - worker.ttft_updated_at)
-            pace = best + (pace - best) * 0.5 ** (age / self.half_life_s)
-            return pace * (worker.pending_tokens + ticket.prompt_tokens)
-
+        expected = self.expected_seconds(candidates, ticket)
         # Paces are measurements, so small differences are treated as a tie.
-        soonest = min(expected(w) for w in candidates)
-        return self.ties.choose([w for w in candidates if expected(w) <= soonest * 1.2], ticket)
+        soonest = min(expected.values())
+        close = [w for w in candidates if expected[w.index] <= soonest * 1.2]
+        return self.ties.choose(close, ticket)
+
+    def expected_seconds(self, candidates: list[Worker], ticket) -> dict[int, float]:
+        pace = self.current({w.index: w.reading for w in candidates})
+        return {
+            w.index: pace[w.index] * (w.pending_tokens + ticket.prompt_tokens) for w in candidates
+        }
+
+    def current(self, paces: dict[int, Pace]) -> dict[int, float]:
+        """Seconds per token. As in LatencyAware, a worker without data counts as the best
+        one, and an old measurement drifts back towards the best."""
+        best = min((p.per_token for p in paces.values() if p.tokens), default=1.0)
+        result = {}
+        for index, pace in paces.items():
+            age = max(0.0, self.clock() - pace.updated_at)
+            measured = pace.per_token if pace.tokens else best
+            result[index] = best + (measured - best) * 0.5 ** (age / self.half_life_s)
+        return result
+
+
+class FastestFinish(LeastWork):
+    """Pick the worker expected to finish this whole answer soonest:
+
+        time to the first token, as in LeastWork
+        + expected length of the answer x the worker's time per output token
+
+    For long answers, most of the time is spent after the first token.
+    """
+
+    def expected_seconds(self, candidates: list[Worker], ticket) -> dict[int, float]:
+        first_token = super().expected_seconds(candidates, ticket)
+        pace = self.current({w.index: w.writing for w in candidates})
+        return {i: first_token[i] + pace[i] * ticket.expected_output for i in first_token}
 
 
 class PrefixAware:
@@ -154,6 +179,8 @@ def make_router(strategy: str, latency_half_life_s: float):
         return LatencyAware(latency_half_life_s)
     if strategy == "least_work":
         return LeastWork(latency_half_life_s)
+    if strategy == "fastest_finish":
+        return FastestFinish(latency_half_life_s)
     if strategy == "prefix":
         return PrefixAware()
     raise ValueError(f"unknown strategy: {strategy}")

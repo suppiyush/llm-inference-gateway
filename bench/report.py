@@ -92,6 +92,27 @@ def strategies(runs, log) -> str:
     return table(["Workers", "Strategy", "TTFT P50", "TTFT P99", "Cache hit %", "Failed"], rows)
 
 
+def long_answers(runs, log) -> str:
+    rows = []
+    for variant, repeats in sorted(runs.items()):
+        totals = [
+            [float(r["total"]) * 1000 for r in run if r["outcome"] == "ok"] for run in repeats
+        ]
+        bad = sum(r["outcome"] != "ok" for run in repeats for r in run)
+        rows.append(
+            [
+                *variant.split("-"),
+                spread([percentile(run, 50) for run in totals]),
+                spread([percentile(run, 95) for run in totals]),
+                spread([percentile(ttfts(run), 50) for run in repeats]),
+                spread([percentile(ttfts(run), 95) for run in repeats]),
+                f"{bad} of {sum(map(len, repeats))}",
+            ]
+        )
+    header = ["Workers", "Strategy", "Whole answer P50", "Whole answer P95"]
+    return table([*header, "TTFT P50", "TTFT P95", "Failed"], rows)
+
+
 def kill(runs, log) -> str:
     def count(run, *outcomes):
         return sum(r["outcome"].startswith(outcomes) for r in run)
@@ -135,6 +156,7 @@ def flood(runs, log) -> str:
 TABLES = {
     "overhead": ("Time to first token added by the gateway (ms)", overhead),
     "routing": ("Routing strategies (ms)", strategies),
+    "long_answers": ("Routing with long answers (ms)", long_answers),
     "prefix": ("Prefix-aware routing (ms)", strategies),
     "kill": ("One of three workers killed under load (number of requests)", kill),
     "flood": ("One user floods the gateway (ms)", flood),

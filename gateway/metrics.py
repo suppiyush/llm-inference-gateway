@@ -58,6 +58,15 @@ class Metrics:
         self.worker_healthy = gauge("worker_healthy", "1 if health checks pass", "worker")
         self.circuit = gauge("circuit_state", "0 closed, 1 half-open, 2 open", "worker")
 
+    def worker_totals(self, worker: str) -> dict[str, int]:
+        """Requests sent to one worker, and failed attempts, since the gateway started."""
+
+        def value(name: str, **labels) -> int:
+            return int(self.registry.get_sample_value(f"gateway_{name}_total", labels) or 0)
+
+        failed = sum(value("worker_failures", worker=worker, reason=r) for r in FAILURES)
+        return {"requests": value("worker_requests", worker=worker), "failed_attempts": failed}
+
     def render(self, workers: list[Worker], queue_length: int) -> bytes:
         """Gauges are read when Prometheus asks, so they cannot drift from the real state."""
         self.queue_length.set(queue_length)

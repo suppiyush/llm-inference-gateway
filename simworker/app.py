@@ -11,7 +11,7 @@ from dataclasses import asdict
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, PlainTextResponse, Response, StreamingResponse
 
-from simworker.engine import Engine, SimConfig, count_tokens
+from simworker.engine import Engine, SimConfig, answer_length, count_tokens
 
 DEFAULT_MAX_TOKENS = 64
 WORDS = "this answer comes from a simulated worker and no real model was used ".split()
@@ -112,7 +112,8 @@ class Answer:
     def __init__(self, engine: Engine, model: str, prompt: str, max_tokens: int) -> None:
         self.engine = engine
         self.prompt = prompt
-        self.max_tokens = max_tokens
+        self.length = answer_length(prompt, max_tokens, engine.config.min_output_share)
+        self.finish_reason = "length" if self.length == max_tokens else "stop"
         self.base = {
             "id": f"chatcmpl-{uuid.uuid4().hex}",
             "created": int(time.time()),
@@ -123,14 +124,14 @@ class Answer:
         prompt_tokens = count_tokens(self.prompt)
         return {
             "prompt_tokens": prompt_tokens,
-            "completion_tokens": self.max_tokens,
-            "total_tokens": prompt_tokens + self.max_tokens,
+            "completion_tokens": self.length,
+            "total_tokens": prompt_tokens + self.length,
         }
 
     async def tokens(self):
         """Yield each word, applying any configured crash."""
         config = self.engine.config
-        async with aclosing(self.engine.generate(self.prompt, self.max_tokens)) as steps:
+        async with aclosing(self.engine.generate(self.prompt, self.length)) as steps:
             async for index in steps:
                 if config.die_before_first_token:
                     raise WorkerDied
@@ -155,7 +156,7 @@ class Answer:
                     yield event(choices=choice({"role": "assistant", "content": ""}))
                     first = False
                 yield event(choices=choice({"content": word}))
-        yield event(choices=choice({}, "length"))
+        yield event(choices=choice({}, self.finish_reason))
         if include_usage:
             yield event(choices=[], usage=self.usage())
         yield "data: [DONE]\n\n"
@@ -164,7 +165,7 @@ class Answer:
         async with aclosing(self.tokens()) as words:
             text = "".join([word async for word in words])
         message = {"role": "assistant", "content": text}
-        choice = {"index": 0, "message": message, "finish_reason": "length"}
+        choice = {"index": 0, "message": message, "finish_reason": self.finish_reason}
         return JSONResponse(
             {**self.base, "object": "chat.completion", "choices": [choice], "usage": self.usage()}
         )

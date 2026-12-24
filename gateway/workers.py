@@ -13,7 +13,25 @@ from gateway.breaker import CircuitBreaker
 
 log = logging.getLogger("gateway")
 
-TTFT_WEIGHT = 0.3  # how much one new measurement moves the average
+WEIGHT = 0.3  # how much one new measurement moves the average
+
+
+class Pace:
+    """Recent seconds per token: a moving average of the time over one of the tokens."""
+
+    def __init__(self) -> None:
+        self.seconds = 0.0
+        self.tokens = 0.0
+        self.updated_at = 0.0
+
+    def record(self, seconds: float, tokens: int) -> None:
+        self.seconds += WEIGHT * (seconds - self.seconds)
+        self.tokens += WEIGHT * (tokens - self.tokens)
+        self.updated_at = time.monotonic()
+
+    @property
+    def per_token(self) -> float | None:
+        return self.seconds / self.tokens if self.tokens else None
 
 
 class Worker:
@@ -29,11 +47,9 @@ class Worker:
         self.inflight = 0
         self.ttft: float | None = None  # moving average, in seconds
         self.ttft_updated_at = 0.0
-        # Used by least-work routing: prompt tokens sent to this worker that have not led to
-        # a first token yet, and averages that give the time it needs per prompt token.
-        self.pending_tokens = 0
-        self.average_wait = 0.0
-        self.average_tokens = 0.0
+        self.pending_tokens = 0  # prompt tokens sent here with no first token back yet
+        self.reading = Pace()  # prompt tokens, used by least-work and fastest-finish routing
+        self.writing = Pace()  # output tokens of one answer, used by fastest-finish routing
         self.prefixes: OrderedDict[int, None] = OrderedDict()  # used by prefix routing
 
     def available(self) -> bool:
@@ -67,12 +83,11 @@ class Worker:
 
     def record_ttft(self, seconds: float, tokens_ahead: int = 1) -> None:
         """`tokens_ahead` is the prompt text the worker had to read first, this one included."""
-        self.average_wait += TTFT_WEIGHT * (seconds - self.average_wait)
-        self.average_tokens += TTFT_WEIGHT * (tokens_ahead - self.average_tokens)
+        self.reading.record(seconds, tokens_ahead)
         if self.ttft is None:
             self.ttft = seconds
         else:
-            self.ttft += TTFT_WEIGHT * (seconds - self.ttft)
+            self.ttft += WEIGHT * (seconds - self.ttft)
         self.ttft_updated_at = time.monotonic()
 
     def record_check(self, passed: bool, failures_allowed: int) -> None:

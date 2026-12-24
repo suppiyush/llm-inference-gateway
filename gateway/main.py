@@ -145,6 +145,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         ]
         return {"status": "ok", "strategy": gateway.settings.strategy, "workers": workers}
 
+    @app.get("/stats")
+    async def stats(request: Request) -> dict:
+        """What the gateway knows right now, for a quick look without Grafana."""
+        gateway.user(request)
+        return {
+            "strategy": gateway.settings.strategy,
+            "waiting": waiting_requests(gateway),
+            "in_progress": sum(w.inflight for w in gateway.workers),
+            "workers": [worker_stats(gateway, w) for w in gateway.workers],
+        }
+
     @app.get("/metrics")
     async def metrics() -> Response:
         body = gateway.metrics.render(gateway.workers, waiting_requests(gateway))
@@ -167,6 +178,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
 def waiting_requests(gateway: Gateway) -> int:
     return len(gateway.scheduler.queue) + len(gateway.scheduler.retries)
+
+
+def worker_stats(gateway: Gateway, worker: Worker) -> dict:
+    """Speeds are recent averages from streamed answers, or null before the first one."""
+    pace = worker.writing.per_token
+    return {
+        "worker": worker.name,
+        "healthy": worker.healthy,
+        "circuit": worker.breaker.state,
+        "in_progress": worker.inflight,
+        "ttft_ms": None if worker.ttft is None else round(worker.ttft * 1000, 1),
+        "tokens_per_second_per_answer": round(1 / pace, 1) if pace else None,
+        **gateway.metrics.worker_totals(worker.name),
+    }
 
 
 def clean_request_id(value: str | None) -> str:

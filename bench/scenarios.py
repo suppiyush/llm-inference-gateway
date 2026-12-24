@@ -82,6 +82,29 @@ def routing() -> list[Variant]:
     ]
 
 
+def long_answers() -> list[Variant]:
+    """Answers of up to 512 tokens at about half of the total capacity.
+
+    Answers end at a random 20% to 100% of `max_tokens`, so no strategy can know their length.
+    Unlike in `routing`, the gateway keeps its normal limit of 8 requests per worker.
+    """
+    early = {"min_output_share": 0.2}
+    clusters = {
+        "one_slow": (({**WORKER, **early},) * 3 + ({**SLOW, **early},), 5.5),
+        "all_equal": (({**WORKER, **early},) * 4, 6.5),
+    }
+    return [
+        Variant(
+            f"{name}-{strategy}",
+            (Traffic("alice", rate, (100, 300), (64, 512), 0.2, (2000, 4000)),),
+            workers,
+            {"strategy": strategy},
+        )
+        for name, (workers, rate) in clusters.items()
+        for strategy in ("round_robin", "least_busy", "least_work", "fastest_finish")
+    ]
+
+
 def prefix() -> list[Variant]:
     """12 system prompts of 3000 tokens, some more popular than others.
 
@@ -139,6 +162,7 @@ def flood() -> list[Variant]:
 SCENARIOS = {
     "overhead": overhead,
     "routing": routing,
+    "long_answers": long_answers,
     "prefix": prefix,
     "kill": kill,
     "flood": flood,

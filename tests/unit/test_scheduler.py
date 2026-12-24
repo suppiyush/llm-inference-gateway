@@ -196,3 +196,12 @@ async def test_waiting_too_long_gives_503(workers):
         await scheduler.acquire(Ticket("a", 1))
     assert error.value.code == "queue_timeout"
     assert len(scheduler.queue) == 0
+
+
+async def test_expected_output_follows_what_answers_really_use(workers):
+    scheduler = make(workers)
+    for _ in range(100):
+        scheduler.note_output(Ticket("a", 1, max_output=1000), tokens=100)
+    ticket = Ticket("a", 1, max_output=500)
+    await scheduler.acquire(ticket)
+    assert ticket.expected_output == pytest.approx(50, rel=0.01)

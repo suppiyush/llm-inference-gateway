@@ -3,7 +3,7 @@ import asyncio
 import openai
 import pytest
 
-from tests.helpers import cluster, read_events, text_of
+from tests.helpers import cluster, eventually, read_events, text_of
 
 
 def sdk(c, key="alice-key"):
@@ -110,7 +110,8 @@ async def test_response_headers():
 
 
 @pytest.mark.parametrize(
-    "strategy", ["round_robin", "least_busy", "latency", "least_work", "prefix"]
+    "strategy",
+    ["round_robin", "least_busy", "latency", "least_work", "fastest_finish", "prefix"],
 )
 async def test_every_strategy_uses_all_workers(strategy):
     async with cluster(workers=3, strategy=strategy) as c:
@@ -118,6 +119,20 @@ async def test_every_strategy_uses_all_workers(strategy):
         assert all(reply.status_code == 200 for reply in replies)
         assert all(engine.received >= 4 for engine in c.engines)
         await c.assert_nothing_leaked()
+
+
+async def test_learns_answer_lengths_and_writing_speed():
+    """Answers use 20% to 100% of max_tokens here, and one worker writes 5 times slower."""
+    slow = {"token_interval_s": 0.025, "min_output_share": 0.2}
+    fast = {"token_interval_s": 0.005, "min_output_share": 0.2}
+    async with cluster(worker_config=[slow, fast]) as c:
+        assert c.gateway.scheduler.output_share == 1.0
+        replies = [await c.chat(f"question {i}", stream=True, max_tokens=20) for i in range(8)]
+        assert all(reply.status_code == 200 for reply in replies)
+        await c.assert_nothing_leaked()
+        assert 0.5 < c.gateway.scheduler.output_share < 0.95
+        slow_pace, fast_pace = (w.writing.per_token for w in c.gateway.workers)
+        assert slow_pace > 1.3 * fast_pace
 
 
 async def test_unicode_passes_through():
@@ -138,3 +153,32 @@ async def test_metrics_and_health_pages():
         assert "gateway_circuit_state" in page
         health = (await c.client.get("/health")).json()
         assert health["workers"][0]["healthy"] is True
+
+
+async def test_stats_page():
+    async with cluster(workers=2, extra_urls=["http://127.0.0.1:9"]) as c:
+        empty = (await c.client.get("/stats")).json()
+        assert [w["healthy"] for w in empty["workers"]] == [False, True, True]
+        assert empty["workers"][1]["ttft_ms"] is None
+        assert empty["workers"][1]["tokens_per_second_per_answer"] is None
+
+        for _ in range(2):
+            await c.chat(stream=True, max_tokens=10)
+        task = asyncio.create_task(c.chat(stream=True, max_tokens=200))
+        await eventually(lambda: any(w.inflight for w in c.gateway.workers))
+        stats = (await c.client.get("/stats")).json()
+        assert stats["strategy"] == "round_robin"
+        assert (stats["waiting"], stats["in_progress"]) == (0, 1)
+        assert sum(w["requests"] for w in stats["workers"]) == 3
+        assert all(w["failed_attempts"] == 0 for w in stats["workers"])
+        for worker in stats["workers"][1:]:
+            assert worker["circuit"] == "closed"
+            assert worker["ttft_ms"] > 0
+            assert 10 < worker["tokens_per_second_per_answer"] < 250
+        await task
+
+
+async def test_stats_need_a_key():
+    async with cluster() as c:
+        reply = await c.client.get("/stats", headers={"Authorization": "Bearer wrong"})
+        assert reply.status_code == 401

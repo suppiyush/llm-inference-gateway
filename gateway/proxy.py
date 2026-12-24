@@ -95,8 +95,15 @@ def read_job(raw: bytes, request_id: str, user: str, default_max_tokens: int) ->
     max_tokens = positive("max_completion_tokens", positive("max_tokens", default_max_tokens))
     text = "\n".join(f"{m.get('role')}: {m.get('content')}" for m in messages)
     prompt_tokens = len(text) // CHARS_PER_TOKEN + 1
-    cost = prompt_tokens + max_tokens * positive("n", 1)
-    return Job(request_id, user, body, Ticket(user, cost, prompt_tokens, prefix_blocks(text)))
+    max_output = max_tokens * positive("n", 1)
+    ticket = Ticket(
+        user,
+        cost=prompt_tokens + max_output,
+        prompt_tokens=prompt_tokens,
+        max_output=max_output,
+        blocks=prefix_blocks(text),
+    )
+    return Job(request_id, user, body, ticket)
 
 
 class WorkerStream:
@@ -299,6 +306,7 @@ class Proxy:
         completion = usage.get("completion_tokens") or 0
         self.metrics.tokens.labels(job.worker, "prompt").inc(prompt)
         self.metrics.tokens.labels(job.worker, "completion").inc(completion)
+        self.scheduler.note_output(job.ticket, completion)
         return prompt + completion
 
     def finish(self, job: Job, outcome: str, tokens_used: int) -> None:
@@ -439,6 +447,7 @@ class StreamedAnswer(StreamingResponse):
             tokens = (self.usage.get("completion_tokens") or 0) - 1
             if tokens > 0 and seconds > 0:
                 proxy.metrics.speed.observe(tokens / seconds)
+                self.lease.worker.writing.record(seconds, tokens)
         else:  # cut short: one chunk is roughly one token
             used = job.ticket.prompt_tokens + self.output_chunks
         proxy.finish(job, self.outcome, used)

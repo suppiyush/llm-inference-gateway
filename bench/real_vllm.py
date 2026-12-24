@@ -164,7 +164,8 @@ async def main() -> None:
     about = {"hardware": args.hardware, "model": check.model, "vllm": version}
     raw = {"about": about, "checks": check.passed, "overhead_ms": overhead, "sweep": sweep}
     OUT.mkdir(parents=True, exist_ok=True)
-    name = re.sub(r"\W+", "-", args.hardware.lower()).strip("-")
+    label = f"{args.hardware} {check.model.split('/')[-1]}"
+    name = re.sub(r"\W+", "-", label.lower()).strip("-")
     (OUT / f"{name}.json").write_text(json.dumps(raw, indent=1) + "\n")
 
     def by_run(target, percent):
